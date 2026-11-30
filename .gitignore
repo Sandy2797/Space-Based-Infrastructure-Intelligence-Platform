@@ -1,1 +1,39 @@
+.env
+.env.*
+!.env.example
 
+# Python environments
+.venv/
+.venv*/
+venv/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Private data and generated outputs
+data/raw/
+data/private/
+data/nada/
+outputs/
+checkpoints/
+*.tif
+*.tiff
+
+# IDE and operating system
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
