@@ -2,6 +2,7 @@ from app.api.images import router as images_router
 from fastapi import FastAPI
 
 from app.api.detections import router as detection_router
+from app.api.nbve import router as nbve_router
 
 app = FastAPI(
     title="Space-Based Infrastructure Intelligence Platform",
@@ -11,6 +12,7 @@ app = FastAPI(
 
 app.include_router(detection_router)
 app.include_router(images_router)
+app.include_router(nbve_router)
 
 @app.get("/")
 def home():
