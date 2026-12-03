@@ -1,0 +1,26 @@
+{
+  "version": "nbve-0.1-draft",
+  "quality_factor": { "good": 1.0, "fair": 0.7, "poor": 0.35, "unknown": 0.5 },
+  "permit_need": {
+    "matched": 0.1,
+    "mismatch": 0.9,
+    "no_record": 0.7,
+    "insufficient_data": 0.5,
+    "not_applicable": 0.0
+  },
+  "uncertain_origin_penalty": 0.15,
+  "uncertain_origin_permit_need": 0.3,
+  "priority_weights": { "impact": 0.4, "permit": 0.25, "urgency": 0.2, "evidence": 0.15 },
+  "urgency_weights": { "area": 0.6, "forecast": 0.4 },
+  "area_cap_m2": 2000,
+  "missing_area": 0.3,
+  "near_m": 50,
+  "far_m": 1000,
+  "no_asset_impact": 0.1,
+  "effort_penalty": 0.3,
+  "urgency_relief": 0.5,
+  "effort": { "A1": 0.5, "A2": 0.3, "A3": 0.2, "A4": 1.0, "A5": 0.0 },
+  "band_high": 0.6,
+  "band_medium": 0.35,
+  "close_call_margin": 0.05
+}
