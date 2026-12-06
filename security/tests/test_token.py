@@ -124,3 +124,29 @@ def test_malformed_token_rejected():
     assert decode_access_token(
         "this-is-not-a-valid-jwt", TEST_SECRET
     ) is None
+
+
+def test_unknown_role_rejected_when_creating_token():
+    with pytest.raises(ValueError, match="Unsupported access-token role"):
+        create_access_token(
+            "user-001", "superuser", TEST_SECRET
+        )
+
+
+def test_signed_token_with_unknown_role_rejected():
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": "user-001",
+        "role": "superuser",
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=5)).timestamp()),
+        "jti": str(uuid4()),
+    }
+
+    token = jwt.encode(
+        payload,
+        TEST_SECRET,
+        algorithm=ALGORITHM,
+    )
+
+    assert decode_access_token(token, TEST_SECRET) is None
