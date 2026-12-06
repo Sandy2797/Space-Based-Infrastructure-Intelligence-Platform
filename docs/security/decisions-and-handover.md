@@ -81,7 +81,7 @@ Latest verified security CI result on commit `ef79cd7e14ee9b7a74c0be91988b034bcd
 - `pip check`: no broken requirements.
 - Bandit production-code step: completed successfully.
 
-A `pip-audit` step has since been added to the workflow; its result must be read from the latest workflow run before being reported as passed. The workflow audits its isolated security-test dependencies, not Sandy's backend dependency set while PR #2 remains separate.
+The updated workflow has passed: 107 tests, `pip check` with no broken requirements, `pip-audit` with no known vulnerabilities in the isolated security-test environment, and the production-code Bandit step. The workflow audits its isolated security-test dependencies, not Sandy's backend dependency set while PR #2 remains separate. Verified on CI revision `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d`.
 
 ## Working rules
 
