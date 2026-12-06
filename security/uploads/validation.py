@@ -40,7 +40,7 @@ class UploadPolicy:
         for extension, signatures in self.signatures.items():
             if (
                 not isinstance(extension, str)
-                or not re.fullmatch(r"\.[a-z0-9]{1,10}", extension)
+                or not re.fullmatch(r"\\.[a-z0-9]{1,10}", extension)
                 or not signatures
                 or not isinstance(signatures, tuple)
                 or not all(
@@ -88,7 +88,7 @@ def validate_filename(filename: str) -> str:
         raise UploadValidationError("A filename and extension are required.")
 
     # Windows reserves device names even when followed by an extension.
-    first_name_part = filename.split(".", 1)[0].upper()
+    first_name_part = filename.split(".", 1)[0].rstrip(" .").upper()
     if first_name_part in _WINDOWS_RESERVED_NAMES:
         raise UploadValidationError("Reserved filename is not accepted.")
 
@@ -118,7 +118,9 @@ def validate_upload(
 
     digest = hashlib.sha256()
     size = 0
-    first_chunk = b""
+    signatures = policy.signatures[extension]
+    max_signature_length = max(map(len, signatures))
+    signature_prefix = bytearray()
 
     try:
         file_stream.seek(0)
@@ -139,8 +141,9 @@ def validate_upload(
                     "File stream returned more data than requested."
                 )
 
-            if not first_chunk:
-                first_chunk = chunk
+            if len(signature_prefix) < max_signature_length:
+                needed = max_signature_length - len(signature_prefix)
+                signature_prefix.extend(chunk[:needed])
 
             size += len(chunk)
 
@@ -163,11 +166,9 @@ def validate_upload(
     if size == 0:
         raise UploadValidationError("Empty files are not accepted.")
 
-    valid_signatures = policy.signatures[extension]
-
     if not any(
-        first_chunk.startswith(signature)
-        for signature in valid_signatures
+        signature_prefix.startswith(signature)
+        for signature in signatures
     ):
         raise UploadValidationError("File content does not match its extension.")
 
