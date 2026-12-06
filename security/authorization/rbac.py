@@ -1,13 +1,12 @@
+from collections.abc import Collection
 from enum import Enum
 from types import MappingProxyType
-from collections.abc import Collection
 
 
 class Role(str, Enum):
-    ADMIN = "administrator"
+    ADMIN = "admin"
     ANALYST = "analyst"
     REVIEWER = "reviewer"
-    MANAGER = "manager"
 
 
 class Permission(str, Enum):
@@ -18,12 +17,13 @@ class Permission(str, Enum):
     REVIEW_CASE = "review_case"
     MANAGE_USERS = "manage_users"
     VIEW_AUDIT_EVENTS = "view_audit_events"
-    VIEW_AUDIT_SUMMARY = "view_audit_summary"
     MANAGE_SECURITY_SETTINGS = "manage_security_settings"
 
 
-# Draft permission policy based on the team implementation guide.
-# Scoped access must still be checked separately.
+# Initial permission proposal.
+# Role identifiers are aligned with Sandy's approved User model.
+# Permission assignments remain subject to team confirmation.
+# Object-level scope must always be checked separately.
 
 ROLE_PERMISSIONS = MappingProxyType({
     Role.ADMIN: frozenset(Permission),
@@ -40,21 +40,11 @@ ROLE_PERMISSIONS = MappingProxyType({
         Permission.REVIEW_CASE,
         Permission.VIEW_AUDIT_EVENTS,
     }),
-
-    Role.MANAGER: frozenset({
-        Permission.VIEW_IMAGERY,
-        Permission.VIEW_PERMIT_RECORDS,
-        Permission.CREATE_CASE,
-        Permission.SUBMIT_ANALYSIS,
-        Permission.REVIEW_CASE,
-        Permission.VIEW_AUDIT_SUMMARY,
-    }),
 })
 
 
 class AuthorizationError(PermissionError):
     """Raised when a user attempts an unauthorized action."""
-    pass
 
 
 def has_permission(role, permission) -> bool:

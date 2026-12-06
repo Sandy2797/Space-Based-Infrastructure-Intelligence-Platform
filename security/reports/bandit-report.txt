@@ -1,4 +1,4 @@
-Run started:2026-11-30 00:31:42.786040+00:00
+Run started:2026-12-06 02:46:47.087084+00:00
 
 Test results:
 >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
@@ -264,6 +264,35 @@ Test results:
 81
 
 --------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: security\tests\test_integrity.py:103:4
+102
+103	    assert result.status == IntegrityStatus.MISMATCH
+104	    assert result.is_verified is False
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: security\tests\test_integrity.py:104:4
+103	    assert result.status == IntegrityStatus.MISMATCH
+104	    assert result.is_verified is False
+105	    assert result.actual_sha256 == calculate_sha256(wrong_file)
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: security\tests\test_integrity.py:105:4
+104	    assert result.is_verified is False
+105	    assert result.actual_sha256 == calculate_sha256(wrong_file)
+
+--------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'TestPassword123!'
    Severity: Low   Confidence: Medium
    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
@@ -398,10 +427,28 @@ Test results:
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
    Location: security\tests\test_rbac.py:17:4
-16	def test_admin_has_user_management():
-17	    assert has_permission(
-18	        Role.ADMIN, Permission.MANAGE_USERS
-19	    )
+16	def test_role_values_match_shared_user_contract():
+17	    assert Role.ADMIN.value == "admin"
+18	    assert Role.ANALYST.value == "analyst"
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: security\tests\test_rbac.py:18:4
+17	    assert Role.ADMIN.value == "admin"
+18	    assert Role.ANALYST.value == "analyst"
+19	    assert Role.REVIEWER.value == "reviewer"
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: security\tests\test_rbac.py:19:4
+18	    assert Role.ANALYST.value == "analyst"
+19	    assert Role.REVIEWER.value == "reviewer"
 20
 
 --------------------------------------------------
@@ -410,9 +457,9 @@ Test results:
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
    Location: security\tests\test_rbac.py:23:4
-22	def test_analyst_can_view_imagery():
+22	def test_admin_has_user_management():
 23	    assert has_permission(
-24	        Role.ANALYST, Permission.VIEW_IMAGERY
+24	        Role.ADMIN, Permission.MANAGE_USERS
 25	    )
 26
 
@@ -422,9 +469,9 @@ Test results:
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
    Location: security\tests\test_rbac.py:29:4
-28	def test_analyst_cannot_view_permits():
-29	    assert not has_permission(
-30	        Role.ANALYST, Permission.VIEW_PERMIT_RECORDS
+28	def test_admin_string_role_is_accepted():
+29	    assert has_permission(
+30	        "admin", Permission.MANAGE_USERS
 31	    )
 32
 
@@ -434,9 +481,9 @@ Test results:
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
    Location: security\tests\test_rbac.py:35:4
-34	def test_reviewer_can_review_cases():
+34	def test_analyst_can_view_imagery():
 35	    assert has_permission(
-36	        Role.REVIEWER, Permission.REVIEW_CASE
+36	        Role.ANALYST, Permission.VIEW_IMAGERY
 37	    )
 38
 
@@ -446,9 +493,9 @@ Test results:
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
    Location: security\tests\test_rbac.py:41:4
-40	def test_manager_can_create_cases():
-41	    assert has_permission(
-42	        Role.MANAGER, Permission.CREATE_CASE
+40	def test_analyst_cannot_view_permits():
+41	    assert not has_permission(
+42	        Role.ANALYST, Permission.VIEW_PERMIT_RECORDS
 43	    )
 44
 
@@ -458,9 +505,9 @@ Test results:
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
    Location: security\tests\test_rbac.py:47:4
-46	def test_unknown_role_is_denied():
-47	    assert not has_permission(
-48	        "unknown", Permission.VIEW_IMAGERY
+46	def test_reviewer_can_review_cases():
+47	    assert has_permission(
+48	        Role.REVIEWER, Permission.REVIEW_CASE
 49	    )
 50
 
@@ -470,9 +517,9 @@ Test results:
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
    Location: security\tests\test_rbac.py:53:4
-52	def test_unknown_permission_is_denied():
+52	def test_manager_role_is_not_supported():
 53	    assert not has_permission(
-54	        Role.ADMIN, "unknown_permission"
+54	        "manager", Permission.VIEW_IMAGERY
 55	    )
 56
 
@@ -481,105 +528,141 @@ Test results:
    Severity: Low   Confidence: High
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
-   Location: security\tests\test_rbac.py:72:4
-71	def test_user_within_scope():
-72	    assert is_object_in_scope(
-73	        "user-001",
-74	        ["user-001", "user-002"]
-75	    )
-76
+   Location: security\tests\test_rbac.py:59:4
+58	def test_legacy_administrator_role_is_not_supported():
+59	    assert not has_permission(
+60	        "administrator", Permission.VIEW_IMAGERY
+61	    )
+62
 
 --------------------------------------------------
 >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
    Severity: Low   Confidence: High
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
-   Location: security\tests\test_rbac.py:79:4
-78	def test_user_outside_scope():
-79	    assert not is_object_in_scope(
-80	        "user-003",
-81	        ["user-001", "user-002"]
-82	    )
-83
+   Location: security\tests\test_rbac.py:65:4
+64	def test_unknown_role_is_denied():
+65	    assert not has_permission(
+66	        "unknown", Permission.VIEW_IMAGERY
+67	    )
+68
 
 --------------------------------------------------
 >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
    Severity: Low   Confidence: High
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
-   Location: security\tests\test_rbac.py:86:4
-85	def test_empty_scope_denied():
-86	    assert not is_object_in_scope("user-001", [])
-87
+   Location: security\tests\test_rbac.py:71:4
+70	def test_unknown_permission_is_denied():
+71	    assert not has_permission(
+72	        Role.ADMIN, "unknown_permission"
+73	    )
+74
 
 --------------------------------------------------
 >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
    Severity: Low   Confidence: High
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
-   Location: security\tests\test_rbac.py:98:4
-97	def test_reviewer_can_access_assigned_permit():
-98	    assert can_access_permit_record(
-99	        Role.REVIEWER,
-100	        "user-001",
-101	        ["user-001"]
-102	    )
-103
+   Location: security\tests\test_rbac.py:90:4
+89	def test_user_within_scope():
+90	    assert is_object_in_scope(
+91	        "user-001",
+92	        ["user-001", "user-002"]
+93	    )
+94
 
 --------------------------------------------------
 >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
    Severity: Low   Confidence: High
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
-   Location: security\tests\test_rbac.py:106:4
-105	def test_analyst_cannot_access_permit():
-106	    assert not can_access_permit_record(
-107	        Role.ANALYST,
-108	        "user-001",
-109	        ["user-001"]
-110	    )
-111
+   Location: security\tests\test_rbac.py:97:4
+96	def test_user_outside_scope():
+97	    assert not is_object_in_scope(
+98	        "user-003",
+99	        ["user-001", "user-002"]
+100	    )
+101
 
 --------------------------------------------------
 >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
    Severity: Low   Confidence: High
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
-   Location: security\tests\test_rbac.py:114:4
-113	def test_reviewer_cannot_access_unassigned_permit():
-114	    assert not can_access_permit_record(
-115	        Role.REVIEWER,
-116	        "user-003",
-117	        ["user-001"]
-118	    )
-119
+   Location: security\tests\test_rbac.py:104:4
+103	def test_empty_scope_denied():
+104	    assert not is_object_in_scope("user-001", [])
+105
 
 --------------------------------------------------
 >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
    Severity: Low   Confidence: High
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
-   Location: security\tests\test_rbac.py:122:4
-121	def test_reviewer_can_access_assigned_audit_event():
-122	    assert can_access_audit_event(
-123	        Role.REVIEWER,
-124	        "user-001",
-125	        ["user-001"]
-126	    )
-127
+   Location: security\tests\test_rbac.py:116:4
+115	def test_reviewer_can_access_assigned_permit():
+116	    assert can_access_permit_record(
+117	        Role.REVIEWER,
+118	        "user-001",
+119	        ["user-001"]
+120	    )
+121
 
 --------------------------------------------------
 >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
    Severity: Low   Confidence: High
    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
-   Location: security\tests\test_rbac.py:130:4
-129	def test_manager_cannot_access_full_audit_events():
-130	    assert not can_access_audit_event(
-131	        Role.MANAGER,
-132	        "user-001",
-133	        ["user-001"]
-134	    )
+   Location: security\tests\test_rbac.py:124:4
+123	def test_analyst_cannot_access_permit():
+124	    assert not can_access_permit_record(
+125	        Role.ANALYST,
+126	        "user-001",
+127	        ["user-001"]
+128	    )
+129
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: security\tests\test_rbac.py:132:4
+131	def test_reviewer_cannot_access_unassigned_permit():
+132	    assert not can_access_permit_record(
+133	        Role.REVIEWER,
+134	        "user-003",
+135	        ["user-001"]
+136	    )
+137
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: security\tests\test_rbac.py:140:4
+139	def test_reviewer_can_access_assigned_audit_event():
+140	    assert can_access_audit_event(
+141	        Role.REVIEWER,
+142	        "user-001",
+143	        ["user-001"]
+144	    )
+145
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: security\tests\test_rbac.py:148:4
+147	def test_analyst_cannot_access_audit_events():
+148	    assert not can_access_audit_event(
+149	        Role.ANALYST,
+150	        "user-001",
+151	        ["user-001"]
+152	    )
 
 --------------------------------------------------
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'test-only-secret-key-with-at-least-32-bytes'
@@ -797,19 +880,19 @@ Test results:
 --------------------------------------------------
 
 Code scanned:
-	Total lines of code: 1308
+	Total lines of code: 1322
 	Total lines skipped (#nosec): 0
 	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
 
 Run metrics:
 	Total issues (by severity):
 		Undefined: 0
-		Low: 75
+		Low: 83
 		Medium: 0
 		High: 0
 	Total issues (by confidence):
 		Undefined: 0
 		Low: 0
 		Medium: 5
-		High: 70
+		High: 78
 Files skipped (0):

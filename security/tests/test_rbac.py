@@ -13,9 +13,21 @@ from security.authorization.rbac import (
 )
 
 
+def test_role_values_match_shared_user_contract():
+    assert Role.ADMIN.value == "admin"
+    assert Role.ANALYST.value == "analyst"
+    assert Role.REVIEWER.value == "reviewer"
+
+
 def test_admin_has_user_management():
     assert has_permission(
         Role.ADMIN, Permission.MANAGE_USERS
+    )
+
+
+def test_admin_string_role_is_accepted():
+    assert has_permission(
+        "admin", Permission.MANAGE_USERS
     )
 
 
@@ -37,9 +49,15 @@ def test_reviewer_can_review_cases():
     )
 
 
-def test_manager_can_create_cases():
-    assert has_permission(
-        Role.MANAGER, Permission.CREATE_CASE
+def test_manager_role_is_not_supported():
+    assert not has_permission(
+        "manager", Permission.VIEW_IMAGERY
+    )
+
+
+def test_legacy_administrator_role_is_not_supported():
+    assert not has_permission(
+        "administrator", Permission.VIEW_IMAGERY
     )
 
 
@@ -126,9 +144,9 @@ def test_reviewer_can_access_assigned_audit_event():
     )
 
 
-def test_manager_cannot_access_full_audit_events():
+def test_analyst_cannot_access_audit_events():
     assert not can_access_audit_event(
-        Role.MANAGER,
+        Role.ANALYST,
         "user-001",
         ["user-001"]
     )

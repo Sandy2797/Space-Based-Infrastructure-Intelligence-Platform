@@ -1,28 +1,51 @@
-# RBAC Matrix — Draft for Team Review
+# RBAC Matrix - Initial Integration Draft
 
-Roles below are proposed in the individual implementation guide and require team confirmation before enforcement.
+## Approved role identifiers
 
-| Action | Administrator | Analyst | Reviewer | Manager |
-|---|---:|---:|---:|---:|
-| View approved imagery | Yes | Yes | Yes | Yes |
-| View permit records | Scoped / approved | No by default | Scoped / approved | Scoped / approved |
-| Create analysis case | Yes | Yes | No | Yes |
-| Submit analysis | Yes | Yes | No | Yes |
-| Review case / decision | Yes | No | Yes | Yes |
-| Manage users and roles | Yes | No | No | No by default |
-| View security/audit events | Yes | No | Scoped review events | Summary only, pending approval |
-| Change system security settings | Yes | No | No | No |
+Sandy confirmed the initial User role identifiers on 6 December 2026:
 
-## Authorization rules
+- admin
+- analyst
+- reviewer
+
+The previously proposed Manager role is not part of the initial prototype.
+The previous "administrator" identifier is replaced by "admin".
+
+## Proposed Permission Matrix
+
+The role names are confirmed. The permission assignments below preserve
+the existing security design proposal and still require team confirmation
+before enforcement on production API routes.
+
+| Action | Admin | Analyst | Reviewer |
+|---|---:|---:|---:|
+| View approved imagery | Yes | Yes | Yes |
+| View permit records | Scoped / approved | No | Scoped / approved |
+| Create analysis case | Yes | Yes | No |
+| Submit analysis | Yes | Yes | No |
+| Review case / decision | Yes | No | Yes |
+| Manage users and roles | Yes | No | No |
+| View security/audit events | Yes | No | Scoped review events |
+| Change system security settings | Yes | No | No |
+
+## Authorization Rules
+
 - Deny by default; grant only explicitly approved actions.
-- Enforce permissions on the backend for every request; hiding frontend controls is not authorization.
+- Enforce permissions on the backend for every request.
 - Check both role permission and object-level scope/ownership.
 - Permit access is independent from imagery access.
-- Return 401 for missing/invalid authentication and 403 for authenticated users lacking permission, subject to the agreed API convention.
-- Do not expose restricted-record existence when that would leak sensitive information.
+- Return 401 for missing/invalid authentication and 403 for authenticated
+  users lacking permission, subject to the agreed API convention.
+- Do not expose restricted-record existence when that would leak sensitive
+  information.
+- Inactive users must not authenticate or access protected endpoints.
+- The authenticated user's role must come from the authoritative User
+  record, not an unverified client-supplied value.
 
-## Decisions required
-1. Confirm whether Manager exists in the prototype.
-2. Define analyst/reviewer access to individual cases and team assignments.
-3. Define permit fields visible to each approved role.
-4. Define who can view audit events and whether reviewers see only events for assigned cases.
+## Decisions Still Required
+
+1. Define analyst and reviewer access to individual cases and team assignments.
+2. Define which permit fields are visible to each approved role.
+3. Define whether reviewers can see only audit events for assigned cases.
+4. Confirm the proposed permission assignments with Sandy and the relevant
+   workstream owners before route-level enforcement.
