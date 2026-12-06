@@ -40,7 +40,7 @@ class UploadPolicy:
         for extension, signatures in self.signatures.items():
             if (
                 not isinstance(extension, str)
-                or not re.fullmatch(r"\\.[a-z0-9]{1,10}", extension)
+                or not re.fullmatch(r"\.[a-z0-9]{1,10}", extension)
                 or not signatures
                 or not isinstance(signatures, tuple)
                 or not all(
