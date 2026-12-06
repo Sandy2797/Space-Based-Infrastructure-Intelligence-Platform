@@ -147,3 +147,21 @@ def test_short_read_stream_still_validates_complete_signature():
     assert result.size_bytes == len(content)
     assert result.sha256 == hashlib.sha256(content).hexdigest()
     assert stream.tell() == 0
+
+
+def test_upload_policy_mapping_is_immutable():
+    source_signatures = {
+        ".png": (b"\\x89PNG\\r\\n\\x1a\\n",),
+    }
+    policy = UploadPolicy(
+        max_size_bytes=1024,
+        signatures=source_signatures,
+    )
+
+    # Mutating the caller's original mapping must not change the policy.
+    source_signatures[".png"] = (b"not-a-png",)
+    assert policy.signatures[".png"] == (b"\\x89PNG\\r\\n\\x1a\\n",)
+
+    # The policy's own mapping must reject changes as well.
+    with pytest.raises(TypeError):
+        policy.signatures[".jpg"] = (b"\\xff\\xd8\\xff",)
