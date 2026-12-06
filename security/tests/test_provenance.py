@@ -74,6 +74,27 @@ def test_unsafe_filename_rejected():
         )
 
 
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "bad\nname.tif",
+        "bad\u202ename.tif",
+        "CON .tif",
+        "x" * 256 + ".tif",
+    ],
+)
+def test_control_format_reserved_and_long_filenames_rejected(filename):
+    with pytest.raises(ValidationError):
+        EvidenceProvenance(
+            source_provider="Mock Provider",
+            file_identifier="file-006",
+            original_filename=filename,
+            content_digest="a" * 64,
+            access_classification="restricted",
+            registered_by="test-user",
+        )
+
+
 def test_naive_datetime_rejected():
     with pytest.raises(ValidationError):
         EvidenceProvenance(
@@ -111,6 +132,7 @@ def test_valid_derivative():
 
     assert derivative.is_derivative is True
     assert derivative.parent_evidence_id == original.evidence_id
+    assert isinstance(derivative.processing_history, tuple)
 
 
 def test_derivative_without_history_rejected():
@@ -150,6 +172,36 @@ def test_derivative_without_version_rejected():
             parent_evidence_id=original.evidence_id,
             processing_history=[event],
         )
+
+
+def test_evidence_cannot_be_its_own_parent():
+    evidence_id = uuid4()
+    event = ProcessingEvent(
+        operation="crop",
+        version="1.0",
+        processed_at=datetime.now(timezone.utc),
+        performed_by="analyst-001",
+    )
+
+    with pytest.raises(ValidationError):
+        EvidenceProvenance(
+            evidence_id=evidence_id,
+            source_provider="Mock Provider",
+            file_identifier="storage-object-self",
+            content_digest="b" * 64,
+            access_classification="restricted",
+            registered_by="analyst-001",
+            parent_evidence_id=evidence_id,
+            processing_version="1.0",
+            processing_history=[event],
+        )
+
+
+def test_provenance_metadata_is_immutable():
+    evidence = create_original()
+
+    with pytest.raises(ValidationError):
+        evidence.integrity_status = "verified"
 
 
 def test_unknown_metadata_rejected():
