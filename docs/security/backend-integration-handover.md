@@ -674,26 +674,16 @@ Sensitive passwords, access tokens, refresh tokens, JWT secrets and restricted d
 
 Sandy confirmed Python 3.13 as the current shared backend and CI version.
 
-Seif's existing local environment is:
-
-- Python 3.11.9.
-- Virtual environment: `.venv`.
-- Location: project root.
-
-Python 3.13 was not installed on Seif's workstation at the last local inspection.
-
-The previous local security test runs were performed on Python 3.11.9.
+Seif previously used Python 3.11.9 in `.venv`. A separate Python 3.13 environment, `.venv313`, was subsequently created on the Windows workstation. The latest verified repeatable test evidence is GitHub Actions on Python 3.13.18; rerun the local suite after pulling the current branch to verify the exact Windows working copy.
 
 ### Required environment plan
 
-1. Keep the existing `.venv` intact until the new environment is verified.
-2. Install Python 3.13 alongside Python 3.11.
-3. Create a separate clean Python 3.13 environment.
-4. Install the shared backend requirements.
-5. Test security dependencies for Python 3.13 compatibility.
-6. Add only approved security dependencies to the shared requirements file.
-7. Run the complete backend and security test suites.
-8. Record the actual results.
+1. Keep the existing `.venv` intact.
+2. Use the existing `.venv313` for local Python 3.13 verification after pulling the latest branch.
+3. Install Sandy's backend requirements only after PR #2/backend integration direction is confirmed.
+4. Add security dependencies to the shared root requirements only after checking and agreeing the final dependency set.
+5. Run the complete backend and security test suites once the shared backend is integrated.
+6. Record actual local and CI results separately.
 
 ### Dependency rules
 
@@ -1014,7 +1004,6 @@ Required tests:
 ### Sandy
 
 - Confirm PR #2 review and merge timing.
-- Confirm whether the current Seif branch should be renamed or transitioned to `feature/security`.
 - Provide the actual User model and migration when ready.
 - Provide the protected-route inventory.
 - Confirm the shared auth dependency integration point.
@@ -1105,7 +1094,6 @@ Subsequent commits updated documentation and the handover. Pull the current remo
 
 ### Still unfinished
 
-- Python 3.13 environment setup and compatibility verification.
 - Shared User model integration.
 - FastAPI authentication dependencies.
 - Login, refresh-token rotation and logout/revocation.
@@ -1113,8 +1101,7 @@ Subsequent commits updated documentation and the handover. Pull the current remo
 - Persistent evidence integrity and provenance.
 - Shared persistent audit integration.
 - Integrated API security tests.
-- Fresh Bandit, pip-audit and Gitleaks scans.
-- Final security report and handover checklist.
+- Repeat Gitleaks against the latest full Git history and current working tree before release.
 - Agreement with Nada on approved image formats, data permissions, AI evidence payload, image/model provenance, evidence quality and uncertainty metadata.
 
 ### GitHub status
@@ -1124,7 +1111,6 @@ At the latest verified inspection on December 6, 2026:
 - PR #2: Open and unmerged.
 - PR #3: Open and unmerged.
 - Existing Seif branch: `feature/seif-ashraf-security`.
-- Requested team branch name: `feature/security`.
 
 Recheck GitHub before acting because these states can change.
 
