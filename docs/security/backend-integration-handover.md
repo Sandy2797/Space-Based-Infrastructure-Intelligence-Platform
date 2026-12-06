@@ -2,7 +2,7 @@
 
 **Project:** Space-Based Infrastructure Intelligence Platform
 **Owner:** Seif Eldeen Ashraf El Sayed
-**Last reviewed:** 2026-12-06
+**Last reviewed:** 2026-12-06 (GitHub status and CI rechecked after the original handover snapshot)
 **Workstream:** Trusted Data & Access Control
 **Repository:** https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform
 
@@ -55,11 +55,9 @@ Seif's existing branch is:
 
 `feature/seif-ashraf-security`
 
-Sandy's latest message requests that Seif keep security work on `feature/security` until the shared backend is available on `main`.
+The guide's suggested Seif branch name is `feature/security`, but the live remote branch list contains `feature/seif-ashraf-security` and does not contain `feature/security`. The existing security PR uses `feature/seif-ashraf-security`.
 
-**Current discrepancy:** The latest verified remote branch listing showed `feature/seif-ashraf-security`, but did not show `feature/security`.
-
-Do not delete, rename, recreate, or force-push the existing branch without confirming the transition with Sandy. Preserve the existing commits and PR history.
+Preserve this working branch and its PR history. Do not rename, recreate, delete, or force-push it without an agreed transition.
 
 ---
 
@@ -109,29 +107,25 @@ URL:
 
 https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/pull/3
 
-Details from the latest GitHub inspection:
+Latest live GitHub status checked on December 6, 2026:
 
-- Title: `Feature/seif ashraf security`
 - Head branch: `feature/seif-ashraf-security`
-- Head commit: `75c97244cbe102f24132ac6aa17eb0402d7af6ce`
 - Base branch: `main`
 - State: Open
 - Merged: No
-- Mergeable: Yes, according to the latest metadata.
-- Commits: 9
-- Changed files: 30
-- Additions: 3,070
-- Deletions: 0
-- PR description: Empty at the latest inspection.
-- Human review: None recorded at the latest inspection.
+- Mergeable: Yes at the latest metadata check.
+- Pull-request description: Populated with implementation scope, CI evidence and explicit integration limitations.
+- Human approval: None recorded. The only Copilot review entry says it could not perform a review because of quota; this is not a review or approval.
 
-Copilot was requested to review PR #3 but could not complete the review because the requesting account had insufficient remaining quota.
+The latest verified security code/workflow run completed successfully on commit `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d`:
+- 107 security tests passed on Python 3.13.
+- `pip check`: no broken requirements.
+- `pip-audit`: no known vulnerabilities found in the isolated security-test dependency environment.
+- Bandit production-code scan step completed successfully.
 
-This is not a code review or approval.
+Later commits update security documentation and handover records; they do not change the verified Python code or workflow. Always check the PR's latest run before describing current CI status.
 
-Seif prepared a message asking Sandy to review PR #3 manually and leave feedback or requested fixes. The handover does not assume that the message was sent or that a review has taken place.
-
-Do not merge PR #3 until the required fixes, human review and integration expectations have been addressed.
+Do not merge PR #3 until the required human review and integration expectations have been addressed.
 
 ### Current main branch
 
@@ -139,7 +133,9 @@ At the latest inspection:
 
 `d6daa51 Create .gitignore`
 
-The main branch did not yet contain Sandy's backend implementation or Seif's security integration.
+The main branch remains at the minimal baseline recorded during the latest check. Sandy's FastAPI/PostGIS backend exists on PR #2's separate branch, not in `main`; Seif's standalone security work exists on PR #3's branch, not in `main`. Both PRs were open and unmerged at the latest check.
+
+PR #2 and PR #3 both modify `.env.example` and `.gitignore`. Reconcile these files during integration: preserve Sandy's database configuration variables, Seif's deliberately invalid `SECURITY_JWT_SECRET=CHANGE_ME` placeholder, and the complete raw/private-data ignore rules. Do not replace one PR's complete file with the other's.
 
 Always recheck the current state before making Git decisions.
 
@@ -766,135 +762,58 @@ These modules have not yet been fully connected to:
 
 ---
 
-## 15. Latest local test results and security checks
+## 15. Latest verified security tests and automated checks
 
-### Full security test suite
+### GitHub Actions — Python 3.13
 
-Command:
+Latest verified code/workflow revision:
 
-```cmd
-python -m pytest security\tests -v
-```
+`8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d`
 
-Latest reproduced result on December 6, 2026:
+Both the push workflow and pull-request workflow completed successfully:
 
-**83 passed in 1.53 seconds.**
+- Push run: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47608828717
+- Pull-request run: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47608830573
+- Python: 3.13.18
+- Security tests: **107 passed in 0.84 seconds**
+- `pip check`: **No broken requirements found**
+- `pip-audit`: **No known vulnerabilities found** in the isolated security-test dependency environment
+- Bandit production-code scan step: completed successfully
 
-Environment:
+The workflow installs an isolated set of test/security packages. It does not audit Sandy's backend `requirements.txt` while PR #2 is separate and unmerged. The Bandit workflow scan covers `security/` excluding tests; it is not a scan of the full shared application.
 
-- Windows (win32).
-- Python 3.11.9.
-- pytest 9.2.0.
+### Test scope
 
-The test suite includes authentication, password hashing, configuration, RBAC, integrity, provenance, audit and upload tests.
+The 107 tests cover standalone password hashing, JWT validation, configuration, role/permission helpers, object-scope helper behavior, SHA-256 integrity, provenance validation, typed audit events, upload validation, and upload-policy immutability.
 
-The latest RBAC changes added tests for:
+They do not exercise real API login, refresh-token rotation, logout, protected FastAPI routes, database-backed ownership/assignment checks, persistent audit records, or image-registration integrity persistence.
 
-- Role values matching Sandy's proposed User contract.
-- `admin` string role acceptance.
-- Rejection of the old `administrator` value.
-- Rejection of `manager`.
-- Denial of unknown roles.
-- Existing permission and object-scope behavior.
+### Other security checks
 
-### Bandit
-
-Last recorded production-only scan:
-
-- 656 lines scanned.
-- Zero findings.
-- Report: `security/reports/bandit-production-report.txt`.
-
-The full scan including tests previously reported:
-
-- 75 low-severity findings, mainly pytest assertions and test-only values.
-- Zero medium/high findings.
-- Report: `security/reports/bandit-report.txt`.
-
-These results predate the latest local RBAC changes and must be regenerated before final reporting.
-
-They do not represent a scan of the fully integrated shared backend.
-
-### pip-audit
-
-Last recorded local result:
-
-`No known vulnerabilities found`
-
-This scan followed the local setuptools upgrade to 84.2.1.
-
-It describes the installed Python 3.11 virtual environment at scan time, not the final shared Python 3.13 dependency set.
-
-Rerun against the agreed shared environment.
-
-### Gitleaks
-
-Previously run:
-
-```cmd
-gitleaks git --redact --log-opts="--all" .
-gitleaks dir --redact security
-gitleaks dir --redact .env.example
-```
-
-Previously reported:
-
-- 55 commits scanned.
-- No leaks reported in the scanned history.
-- No leaks reported in the security directory.
-- No leaks reported in `.env.example`.
-
-The scans must be repeated against the latest committed tree and history before final release.
-
-### Git hygiene
-
-Previously verified:
-
-- `.env` was not tracked.
-- `.env` was ignored.
-- `.venv` was ignored.
-- `.env.example` was intentionally included in version control.
-- `git diff --check` passed after the recent local changes.
+- The repository contains prior Bandit and pip-audit report files. Treat those as historical report snapshots; the current CI checks above are the fresh evidence for the standalone security code and isolated dependencies.
+- Earlier Gitleaks results in the previous handover covered an earlier tree/history. Re-run Gitleaks against the latest full Git history and current tree before release.
+- OWASP ZAP has not been reported as run against an authorized local integrated application. Only run it against the team's own test instance with permission.
+- Do not claim the shared backend or production deployment has passed security testing based on the standalone workflow.
 
 ---
 
-## 16. Changes made locally on December 6, 2026
+## 16. December 6 security updates and GitHub state
 
-The following changes have been implemented locally but have not yet been committed or pushed.
+### JWT example configuration
 
-### A. JWT example-secret correction
+File: `.env.example`
 
-File:
-
-`.env.example`
-
-Previous value:
-
-```env
-SECURITY_JWT_SECRET=replace-with-a-random-secret-of-at-least-32-bytes
-```
-
-New value:
+The committed example uses:
 
 ```env
 SECURITY_JWT_SECRET=CHANGE_ME
 ```
 
-The earlier value was predictable but long enough to pass the configured 32-byte validation requirement.
+This placeholder is intentionally too short to pass the minimum 32-byte validation. Create a unique local secret in a private, ignored `.env`; never copy a real signing secret into Git.
 
-The new short placeholder is deliberately invalid so an application cannot silently use the example value as a JWT signing secret.
+### RBAC contract alignment
 
-The final newline has also been corrected.
-
-Never commit the actual local JWT secret.
-
-### B. RBAC role alignment
-
-File:
-
-`security/authorization/rbac.py`
-
-The role identifiers were changed to:
+The active role identifiers in `security/authorization/rbac.py` are:
 
 ```python
 class Role(str, Enum):
@@ -903,83 +822,20 @@ class Role(str, Enum):
     REVIEWER = "reviewer"
 ```
 
-The old Manager role was removed.
+These identifiers match the initial roles proposed by Sandy. The role-to-permission mapping remains an integration proposal; do not treat it as final route-level policy until the team confirms each permission and object-scope rule.
 
-The old Administrator identifier was replaced by `admin`.
+### Upload-policy hardening
 
-The manager-only audit-summary permission was removed from the standalone permission mapping.
+`UploadPolicy` now makes a defensive copy of its signature mapping and exposes it through `MappingProxyType`. This prevents callers from mutating accepted file signatures after policy validation. A regression test covers mutation of both the original mapping and the policy view.
 
-The existing permission mapping remains a proposal pending final team confirmation.
+### Current remote/local distinction
 
-### C. RBAC tests
+The security code, workflow and documentation changes described in this handover have been committed to the remote branch `feature/seif-ashraf-security` and are part of PR #3. The Windows working copy must first pull the current remote branch before local verification.
 
-File:
+Do not assume the local clone contains the latest commits until `git pull --ff-only origin feature/seif-ashraf-security` succeeds. Do not stage or commit `.env`, secrets, raw imagery, permit data, local databases, or other restricted files.
 
-`security/tests/test_rbac.py`
+The automated results above describe the standalone security work only. They do not establish successful integration with the shared FastAPI backend.
 
-Added tests for:
-
-- Exact role values.
-- String role acceptance.
-- Manager rejection.
-- Legacy Administrator rejection.
-- Analyst audit-event denial.
-
-### D. RBAC documentation
-
-File:
-
-`docs/security/rbac_matrix.md`
-
-Updated the matrix to use Sandy's proposed three-role contract.
-
-The document distinguishes role identifiers from permission assignments that still need team confirmation.
-
-### E. Latest verified local result
-
-After these changes:
-
-```text
-83 passed in 1.53s
-```
-
-`git diff --check` returned no errors.
-
-The obsolete role symbols were not found in the active Python source files.
-
-Old generated Bandit report output and Python cache files still contained historical strings until regenerated or cleaned.
-
-### Local working tree
-
-At the latest verified local checkpoint on December 6, 2026, the following five files have been modified:
-
-| File | Changes |
-|---|---|
-| `.env.example` | Replaced the predictable JWT secret placeholder with `CHANGE_ME` and corrected the final newline. |
-| `docs/security/backend-integration-handover.md` | Updated the integration handover, project decisions, test results and remaining tasks. |
-| `docs/security/rbac_matrix.md` | Updated the RBAC matrix to reflect Sandy's proposed three-role structure. |
-| `security/authorization/rbac.py` | Aligned role identifiers to `admin`, `analyst` and `reviewer`; removed the Manager role. |
-| `security/tests/test_rbac.py` | Added tests for the approved role identifiers and rejection of legacy roles. |
-
-**Latest verification evidence:**
-
-- Full standalone security test suite: **83 passed in 1.53 seconds**.
-- Python environment used: Python 3.11.9.
-- `git diff --check`: Passed after correcting trailing whitespace in the documentation.
-- Obsolete `Role.MANAGER` and `VIEW_AUDIT_SUMMARY` references: No matches in the active source files checked.
-- No test failures were reported.
-
-**Git status:**
-
-- Current branch: `feature/seif-ashraf-security`.
-- Latest previously verified commit: `75c97244cbe102f24132ac6aa17eb0402d7af6ce`.
-- The five files above contain local modifications.
-- No commit or push has been made for these December 6 changes.
-- PR #3 has not been updated with these local changes.
-
-These results describe the standalone security implementation only. They do not establish successful integration with the shared FastAPI backend.
-
-Before committing or pushing, rerun the complete test suite, review the final diff, and repeat the required security scans.
 ---
 
 ## 17. Remaining findings and integration requirements
@@ -1227,26 +1083,25 @@ These principles must remain in force throughout integration:
 - Typed audit event validation and structured JSON logging.
 - Standalone security unit tests.
 
-### Latest verified local results
+### Latest verified automated results
 
-- Full security test suite: **83 passed in 1.53 seconds**.
-- Environment: Windows (win32), Python 3.11.9.
-- `git diff --check`: passed after the December 6 documentation formatting correction.
-- Latest RBAC changes have been tested locally.
+Latest verified security CI revision: `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d`.
 
-### December 6 local changes
+- Python 3.13 security suite: **107 passed in 0.84 seconds**.
+- `pip check`: no broken requirements.
+- `pip-audit`: no known vulnerabilities in the isolated security-test dependency environment.
+- Bandit production-code scan step: passed.
+- Both push and pull-request workflow runs completed successfully.
 
-The following files have been modified locally:
+Subsequent commits updated documentation and the handover. Pull the current remote branch before local verification.
 
-- `.env.example`
-- `docs/security/backend-integration-handover.md`
-- `docs/security/rbac_matrix.md`
-- `security/authorization/rbac.py`
-- `security/tests/test_rbac.py`
+### Remote delivery status
 
-These changes include the JWT example-secret correction, RBAC role alignment, updated RBAC tests and documentation.
-
-**No commit or push has been made for these latest changes.**
+- Branch: `feature/seif-ashraf-security`.
+- PR #3: open, targeting `main`, not merged.
+- All changes on the current remote branch are committed and visible in PR #3.
+- The guide's suggested name `feature/security` is not present on the remote; do not rename the active branch without agreement.
+- PR #2 remains a separate open backend PR. Both PRs modify `.env.example` and `.gitignore`; reconcile the combined files during integration.
 
 ### Still unfinished
 
