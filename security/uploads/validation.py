@@ -4,6 +4,7 @@ import unicodedata
 
 from dataclasses import dataclass
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import BinaryIO
 
 
@@ -37,6 +38,7 @@ class UploadPolicy:
         if not isinstance(self.signatures, Mapping) or not self.signatures:
             raise ValueError("At least one file format is required.")
 
+        immutable_signatures = {}
         for extension, signatures in self.signatures.items():
             if (
                 not isinstance(extension, str)
@@ -49,6 +51,17 @@ class UploadPolicy:
                 )
             ):
                 raise ValueError("Invalid upload format policy.")
+
+            immutable_signatures[extension] = tuple(signatures)
+
+        # A frozen dataclass does not freeze a mutable object stored in a field.
+        # Copy the mapping and expose a read-only view so callers cannot change
+        # the accepted file signatures after policy validation.
+        object.__setattr__(
+            self,
+            "signatures",
+            MappingProxyType(immutable_signatures),
+        )
 
 
 @dataclass(frozen=True)
