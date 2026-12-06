@@ -4,6 +4,8 @@ from uuid import uuid4
 import jwt
 from jwt import InvalidTokenError
 
+from security.authorization.rbac import Role
+
 
 ALGORITHM = "HS256"
 DEFAULT_ACCESS_TOKEN_MINUTES = 15
@@ -22,7 +24,7 @@ def create_access_token(
     secret: str,
     expires_minutes: int = DEFAULT_ACCESS_TOKEN_MINUTES,
 ) -> str:
-    """Create a signed JWT access token."""
+    """Create a signed JWT access token for a supported role."""
 
     validate_secret(secret)
 
@@ -31,6 +33,11 @@ def create_access_token(
 
     if not isinstance(role, str) or not role.strip():
         raise ValueError("Role cannot be empty.")
+
+    try:
+        normalized_role = Role(role.strip()).value
+    except ValueError as exc:
+        raise ValueError("Unsupported access-token role.") from exc
 
     if (
         not isinstance(expires_minutes, int)
@@ -43,7 +50,7 @@ def create_access_token(
 
     payload = {
         "sub": subject.strip(),
-        "role": role.strip(),
+        "role": normalized_role,
         "iat": int(now.timestamp()),
         "exp": int(
             (now + timedelta(minutes=expires_minutes)).timestamp()
@@ -81,6 +88,11 @@ def decode_access_token(token: str, secret: str):
             and payload[field].strip()
             for field in ("sub", "role", "jti")
         ):
+            return None
+
+        try:
+            Role(payload["role"])
+        except ValueError:
             return None
 
         return payload
