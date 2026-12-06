@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -12,6 +13,14 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+
+_WINDOWS_RESERVED_NAMES = frozenset({
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+})
+_INVALID_FILENAME_CHARACTERS = frozenset('<>:"/\\|?*')
 
 
 class EvidenceIntegrityStatus(str, Enum):
@@ -40,6 +49,9 @@ class ProcessingEvent(BaseModel):
         if not value:
             raise ValueError("Field cannot be empty.")
 
+        if any(unicodedata.category(char).startswith("C") for char in value):
+            raise ValueError("Control and formatting characters are not accepted.")
+
         return value
 
     @field_validator("processed_at")
@@ -52,14 +64,14 @@ class ProcessingEvent(BaseModel):
 
 
 class EvidenceProvenance(BaseModel):
-    """Metadata describing a registered original or derivative file."""
+    """Immutable metadata describing a registered original or derivative file."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     evidence_id: UUID = Field(default_factory=uuid4)
 
     source_provider: str = Field(min_length=1, max_length=200)
-    source_dataset_id: str | None = None
+    source_dataset_id: str | None = Field(default=None, max_length=200)
     acquisition_datetime: datetime | None = None
 
     received_at: datetime = Field(
@@ -67,7 +79,7 @@ class EvidenceProvenance(BaseModel):
     )
 
     file_identifier: str = Field(min_length=1, max_length=200)
-    original_filename: str | None = None
+    original_filename: str | None = Field(default=None, max_length=255)
 
     hash_algorithm: Literal["sha256"] = "sha256"
     content_digest: str
@@ -83,10 +95,11 @@ class EvidenceProvenance(BaseModel):
 
     parent_evidence_id: UUID | None = None
 
-    processing_version: str | None = None
+    processing_version: str | None = Field(default=None, max_length=100)
 
-    processing_history: list[ProcessingEvent] = Field(
-        default_factory=list
+    processing_history: tuple[ProcessingEvent, ...] = Field(
+        default_factory=tuple,
+        max_length=1000,
     )
 
     registered_by: str = Field(min_length=1, max_length=100)
@@ -109,6 +122,9 @@ class EvidenceProvenance(BaseModel):
         if not value:
             raise ValueError("Metadata field cannot be empty.")
 
+        if any(unicodedata.category(char).startswith("C") for char in value):
+            raise ValueError("Control and formatting characters are not accepted.")
+
         return value
 
     @field_validator("content_digest")
@@ -127,16 +143,25 @@ class EvidenceProvenance(BaseModel):
         if value is None:
             return None
 
-        value = value.strip()
+        try:
+            utf16_length = len(value.encode("utf-16-le")) // 2
+        except UnicodeEncodeError as exc:
+            raise ValueError("Filename contains invalid characters.") from exc
 
         if (
             not value
-            or value in (".", "..")
-            or "/" in value
-            or "\\" in value
-            or "\x00" in value
+            or utf16_length > 255
+            or value != value.strip()
+            or value.endswith((".", " "))
+            or any(char in _INVALID_FILENAME_CHARACTERS for char in value)
+            or any(unicodedata.category(char).startswith("C") for char in value)
         ):
             raise ValueError("Unsafe original filename.")
+
+        # Windows reserves device names even when followed by an extension.
+        first_name_part = value.split(".", 1)[0].rstrip(" .").upper()
+        if first_name_part in _WINDOWS_RESERVED_NAMES:
+            raise ValueError("Reserved original filename.")
 
         return value
 
@@ -153,6 +178,9 @@ class EvidenceProvenance(BaseModel):
 
     @model_validator(mode="after")
     def validate_derivative(self):
+        if self.parent_evidence_id == self.evidence_id:
+            raise ValueError("Evidence cannot be its own parent.")
+
         if self.parent_evidence_id is not None:
             if not self.processing_version:
                 raise ValueError(
