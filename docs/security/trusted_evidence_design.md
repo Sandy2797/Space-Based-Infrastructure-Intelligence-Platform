@@ -46,3 +46,21 @@ Provide traceability for approved satellite imagery and derivatives, and detect 
 - Confirm who can register, verify, replace, or deprecate evidence.
 - Confirm retention requirements and where audit events are stored.
 - Confirm canonical field names with the backend and AI/data teams before creating shared models or API contracts.
+
+
+## Current standalone implementation status
+
+The current standalone Pydantic model is in `security/integrity/provenance.py`. It validates:
+- `source_provider`, optional `source_dataset_id`, optional UTC `acquisition_datetime`, and UTC `received_at`.
+- `file_identifier`, optional safe `original_filename`, and `registered_by`.
+- SHA-256 algorithm and a 64-character hexadecimal digest.
+- A string `access_classification`, integrity status, optional parent evidence ID, processing version, and immutable processing-history tuple.
+- Self-parent rejection and derivative requirements for processing version/history.
+
+The model is an in-memory validation component. It does not create or persist a shared database record.
+
+The current model does not yet include all proposed fields above, including a canonical `storage_object_key`, `media_type`, `file_size_bytes`, or a persisted hash-calculation timestamp. Its access classification is currently a validated string, not the final shared enum. These differences must be resolved with Sandy and Nada before changing shared schemas or writing migrations.
+
+The upload validator checks the filename, extension, leading signature, size and SHA-256. A matching signature is only an early filter; it is not proof that the entire raster is valid. The shared image-ingestion workflow must parse the full file with its approved Rasterio/GDAL pipeline and apply an approved storage-root restriction.
+
+No original-image immutability, storage access control, database persistence, or production verification workflow is claimed by this standalone model.
