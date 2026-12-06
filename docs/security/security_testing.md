@@ -11,8 +11,11 @@ The security unit-test suite is executed in GitHub Actions using Python 3.13:
 python -m pytest security/tests -q
 ```
 
-Latest verified result before adding the dependency-audit workflow step:
-- **107 passed in 1.04 seconds** on commit `ef79cd7e14ee9b7a74c0be91988b034bcd72cc0c`.
+Latest verified result with the dependency-audit workflow enabled:
+- **107 passed in 0.84 seconds** on security CI revision `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d` (Python 3.13).
+- `pip check`: no broken requirements found.
+- `pip-audit`: no known vulnerabilities found in the isolated workflow dependency environment.
+- Bandit production-code scan step: completed successfully.
 - No application/API integration tests are included in this count.
 
 The test suite covers:
