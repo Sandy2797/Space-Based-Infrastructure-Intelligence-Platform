@@ -1,5 +1,6 @@
-
 import hashlib
+import re
+import unicodedata
 
 from dataclasses import dataclass
 from collections.abc import Mapping
@@ -7,6 +8,13 @@ from typing import BinaryIO
 
 
 CHUNK_SIZE = 1024 * 1024
+MAX_FILENAME_UTF16_UNITS = 255
+_WINDOWS_RESERVED_NAMES = frozenset({
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+})
+_INVALID_FILENAME_CHARACTERS = frozenset('<>:"/\\|?*')
 
 
 class UploadValidationError(ValueError):
@@ -26,15 +34,15 @@ class UploadPolicy:
         ):
             raise ValueError("Maximum file size must be positive.")
 
-        if not self.signatures:
+        if not isinstance(self.signatures, Mapping) or not self.signatures:
             raise ValueError("At least one file format is required.")
 
         for extension, signatures in self.signatures.items():
             if (
                 not isinstance(extension, str)
-                or not extension.startswith(".")
-                or extension != extension.lower()
+                or not re.fullmatch(r"\.[a-z0-9]{1,10}", extension)
                 or not signatures
+                or not isinstance(signatures, tuple)
                 or not all(
                     isinstance(signature, bytes) and signature
                     for signature in signatures
@@ -52,26 +60,39 @@ class ValidatedUpload:
 
 
 def validate_filename(filename: str) -> str:
-    """Reject unsafe filenames and return a normalized name."""
+    """Reject unsafe filenames and return a normalized extension."""
 
     if not isinstance(filename, str) or not filename:
         raise UploadValidationError("Filename is required.")
 
+    try:
+        filename_length = len(filename.encode("utf-16-le")) // 2
+    except UnicodeEncodeError as exc:
+        raise UploadValidationError("Filename contains invalid characters.") from exc
+
+    if filename_length > MAX_FILENAME_UTF16_UNITS:
+        raise UploadValidationError("Filename is too long.")
+
     if (
         filename in (".", "..")
-        or "/" in filename
-        or "\\" in filename
-        or "\x00" in filename
-        or ":" in filename
+        or filename != filename.strip()
+        or filename.endswith((".", " "))
+        or any(char in _INVALID_FILENAME_CHARACTERS for char in filename)
+        or any(unicodedata.category(char).startswith("C") for char in filename)
     ):
         raise UploadValidationError("Unsafe filename.")
 
-    extension = filename.rsplit(".", 1)
+    name_parts = filename.rsplit(".", 1)
 
-    if len(extension) != 2 or not extension[1]:
-        raise UploadValidationError("File extension is required.")
+    if len(name_parts) != 2 or not name_parts[0] or not name_parts[1]:
+        raise UploadValidationError("A filename and extension are required.")
 
-    return "." + extension[1].lower()
+    # Windows reserves device names even when followed by an extension.
+    first_name_part = filename.split(".", 1)[0].upper()
+    if first_name_part in _WINDOWS_RESERVED_NAMES:
+        raise UploadValidationError("Reserved filename is not accepted.")
+
+    return "." + name_parts[1].lower()
 
 
 def validate_upload(
@@ -111,6 +132,11 @@ def validate_upload(
             if not isinstance(chunk, bytes):
                 raise UploadValidationError(
                     "File stream must contain binary data."
+                )
+
+            if len(chunk) > CHUNK_SIZE:
+                raise UploadValidationError(
+                    "File stream returned more data than requested."
                 )
 
             if not first_chunk:
