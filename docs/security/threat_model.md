@@ -48,7 +48,7 @@ This document covers the Trusted Data & Access Control component. It is a first-
 - Use anonymized or clearly labelled mock permit records until real records are approved.
 - Missing permit records mean “unverified/no record”; they do not establish illegality.
 - Predictions must communicate uncertainty and support human review; they are not guaranteed events or legal decisions.
-- This threat model is preliminary because the repository does not yet contain application code, schemas, deployment topology, or API definitions.
+- The default `main` branch is still the minimal baseline while Sandy's backend PR #2 remains open. PR #2 contains the current FastAPI application, SQLAlchemy models, API schemas, database access and image-registration services; it is not yet merged into `main`. The deployed topology, production storage controls and complete API authorization policy remain unconfirmed.
 
 ## Next review inputs
 - Confirm backend framework, database, identity source, endpoints, and storage references with Sandy.
