@@ -905,8 +905,8 @@ The automated results above describe the standalone security work only. They do 
 2. Confirm the Seif branch naming transition with Sandy.
 3. Fetch the latest remote branches.
 4. Merge the updated `main` into the agreed security branch after PR #2 is merged.
-5. Install Python 3.13 alongside Python 3.11.
-6. Create a clean Python 3.13 environment.
+5. Use the existing `.venv313` environment on Seif's Windows workstation and verify `python --version` reports Python 3.13.
+6. Do not recreate the environment unless it is broken; keep `.venv` (Python 3.11) separate.
 7. Install the shared backend requirements.
 8. Confirm security package compatibility.
 9. Add approved security dependencies to the shared requirements file if missing.
@@ -1161,7 +1161,7 @@ python -m pytest security\tests -v
 
 Never assume an earlier branch, commit, test result, PR status or teammate decision is still current.
 
-**Next practical priority:** Finish documentation and fresh security scans, establish the Python 3.13 environment, and proceed with shared backend integration after the necessary merge and contracts are available.
+**Next practical priority:** Pull the current remote security branch, rerun local tests and the latest full-history Gitleaks scan, then proceed with shared-backend integration after PR #2 and the required team contracts are available.
 
 ---
 
