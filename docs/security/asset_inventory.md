@@ -21,7 +21,7 @@ This is a preliminary inventory based on the implementation guide. Owners, actua
 - TB-03: Backend to image/file storage.
 - TB-04: Backend to AI/image-processing worker.
 - TB-05: Platform to external imagery, GIS, and permit-data providers.
-- TB-06: Administrative, analyst, reviewer, and manager privileges.
+- TB-06: Admin, analyst, and reviewer privileges. Role identifiers are aligned with the initial prototype proposal; the permission matrix and object-level assignments remain subject to team approval.
 
 ## Handling rules
 - Do not commit restricted imagery, permit records, credentials, or private datasets to Git.
