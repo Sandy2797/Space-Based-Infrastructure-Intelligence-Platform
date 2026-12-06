@@ -13,16 +13,16 @@ POLICY = UploadPolicy(
     max_size_bytes=1024 * 1024,
     signatures={
         ".tif": (
-            b"II*\\x00",
-            b"MM\\x00*",
-            b"II+\\x00",
-            b"MM\\x00+",
+            b"II*\x00",
+            b"MM\x00*",
+            b"II+\x00",
+            b"MM\x00+",
         ),
         ".png": (
-            b"\\x89PNG\\r\\n\\x1a\\n",
+            b"\x89PNG\r\n\x1a\n",
         ),
         ".jpg": (
-            b"\\xff\\xd8\\xff",
+            b"\xff\xd8\xff",
         ),
     },
 )
@@ -36,7 +36,7 @@ class ShortReadStream(io.BytesIO):
 
 
 def test_valid_tiff_upload():
-    content = b"II*\\x00" + b"sample satellite image"
+    content = b"II*\x00" + b"sample satellite image"
 
     result = validate_upload(
         "satellite.tif",
@@ -50,7 +50,7 @@ def test_valid_tiff_upload():
 
 
 def test_valid_png_upload():
-    content = b"\\x89PNG\\r\\n\\x1a\\n" + b"sample image"
+    content = b"\x89PNG\r\n\x1a\n" + b"sample image"
 
     result = validate_upload(
         "image.png",
@@ -68,7 +68,7 @@ def test_unsupported_extension():
 
 def test_path_traversal_rejected():
     with pytest.raises(UploadValidationError):
-        validate_upload("../../secret.tif", io.BytesIO(b"II*\\x00image"), POLICY)
+        validate_upload("../../secret.tif", io.BytesIO(b"II*\x00image"), POLICY)
 
 
 def test_content_mismatch_rejected():
@@ -77,7 +77,7 @@ def test_content_mismatch_rejected():
 
 
 def test_oversized_file_rejected():
-    content = b"II*\\x00" + b"A" * (1024 * 1024)
+    content = b"II*\x00" + b"A" * (1024 * 1024)
     with pytest.raises(UploadValidationError):
         validate_upload("large.tif", io.BytesIO(content), POLICY)
 
@@ -88,31 +88,31 @@ def test_empty_file_rejected():
 
 
 def test_file_stream_is_reset():
-    content = b"II*\\x00" + b"satellite data"
+    content = b"II*\x00" + b"satellite data"
     stream = io.BytesIO(content)
     validate_upload("image.tif", stream, POLICY)
     assert stream.tell() == 0
 
 
 def test_big_tiff_signature():
-    content = b"MM\\x00+" + b"sample BigTIFF data"
+    content = b"MM\x00+" + b"sample BigTIFF data"
     result = validate_upload("image.tif", io.BytesIO(content), POLICY)
     assert result.extension == ".tif"
 
 
 def test_policy_rejects_invalid_size():
     with pytest.raises(ValueError):
-        UploadPolicy(max_size_bytes=0, signatures={".tif": (b"II*\\x00",)})
+        UploadPolicy(max_size_bytes=0, signatures={".tif": (b"II*\x00",)})
 
 
 @pytest.mark.parametrize(
     "filename",
     [
-        "bad\\nname.tif",
-        "bad\\rname.tif",
-        "bad\\tname.tif",
-        "bad\\x1bname.tif",
-        "bad\\u202ename.tif",
+        "bad\nname.tif",
+        "bad\rname.tif",
+        "bad\tname.tif",
+        "bad\x1bname.tif",
+        "bad\u202ename.tif",
         "name.tif.",
         "name.tif ",
         ".tif",
@@ -125,20 +125,20 @@ def test_policy_rejects_invalid_size():
 )
 def test_unsafe_filenames_rejected(filename):
     with pytest.raises(UploadValidationError):
-        validate_upload(filename, io.BytesIO(b"II*\\x00image"), POLICY)
+        validate_upload(filename, io.BytesIO(b"II*\x00image"), POLICY)
 
 
 def test_uppercase_extension_is_normalized():
     result = validate_upload(
         "Cairo satellite 01.TIF",
-        io.BytesIO(b"II*\\x00image"),
+        io.BytesIO(b"II*\x00image"),
         POLICY,
     )
     assert result.extension == ".tif"
 
 
 def test_short_read_stream_still_validates_complete_signature():
-    content = b"\\x89PNG\\r\\n\\x1a\\n" + b"image data"
+    content = b"\x89PNG\r\n\x1a\n" + b"image data"
     stream = ShortReadStream(content)
 
     result = validate_upload("image.png", stream, POLICY)
