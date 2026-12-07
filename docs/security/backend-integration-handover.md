@@ -2,7 +2,7 @@
 
 **Project:** Space-Based Infrastructure Intelligence Platform
 **Owner:** Seif Eldeen Ashraf El Sayed
-**Last reviewed:** 2026-12-06 (GitHub status and CI rechecked after the original handover snapshot)
+**Last reviewed:** 2026-12-07 (GitHub status and CI rechecked after the original handover snapshot)
 **Workstream:** Trusted Data & Access Control
 **Repository:** https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform
 
@@ -117,8 +117,8 @@ Latest live GitHub status checked on December 6, 2026:
 - Pull-request description: Populated with implementation scope, CI evidence and explicit integration limitations.
 - Human approval: None recorded. The only Copilot review entry says it could not perform a review because of quota; this is not a review or approval.
 
-The latest verified security code/workflow run completed successfully on commit `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d`:
-- 107 security tests passed on Python 3.13.
+The latest verified security code/workflow run completed successfully on commit `44c681aa762e22fc73db4e40bb034c94ee137984`:
+- 124 security tests passed on Python 3.13.
 - `pip check`: no broken requirements.
 - `pip-audit`: no known vulnerabilities found in the isolated security-test dependency environment.
 - Bandit production-code scan step completed successfully.
@@ -230,7 +230,7 @@ The old `manager` role has been removed from the active role implementation.
 
 The old `administrator` identifier has been replaced by `admin`.
 
-**Important:** The role identifiers have been aligned, but the complete route-level permission matrix still requires team agreement. The proposed permissions in the RBAC matrix must not automatically be treated as final production policy.
+**Important:** The role identifiers are aligned. The v0.2 case-action matrix has now been encoded in `security/authorization/case_access.py` and covered by tests; it remains a pure helper until connected to the approved shared User model, FastAPI routes and database-backed case scope. Audit and other non-case permissions still require their owners' contracts.
 
 ### Responsibilities
 
@@ -765,7 +765,7 @@ Both the push workflow and pull-request workflow completed successfully:
 - Push run: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47608828717
 - Pull-request run: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47608830573
 - Python: 3.13.18
-- Security tests: **107 passed in 0.84 seconds**
+- Security tests: **124 passed in 0.91 seconds**
 - `pip check`: **No broken requirements found**
 - `pip-audit`: **No known vulnerabilities found** in the isolated security-test dependency environment
 - Bandit production-code scan step: completed successfully
@@ -774,14 +774,14 @@ The workflow installs an isolated set of test/security packages. It does not aud
 
 ### Test scope
 
-The 107 tests cover standalone password hashing, JWT validation, configuration, role/permission helpers, object-scope helper behavior, SHA-256 integrity, provenance validation, typed audit events, upload validation, and upload-policy immutability.
+The 124 tests cover standalone password hashing, JWT validation, configuration, role/permission helpers, object-scope helper behavior, v0.2 case-action policy and v1/v2 reviewer-assignment rules, SHA-256 integrity, provenance validation, typed audit events, upload validation, and upload-policy immutability.
 
 They do not exercise real API login, refresh-token rotation, logout, protected FastAPI routes, database-backed ownership/assignment checks, persistent audit records, or image-registration integrity persistence.
 
 ### Other security checks
 
 - The repository contains prior Bandit and pip-audit report files. Treat those as historical report snapshots; the current CI checks above are the fresh evidence for the standalone security code and isolated dependencies.
-- Earlier Gitleaks results in the previous handover covered an earlier tree/history. Re-run Gitleaks against the latest full Git history and current tree before release.
+- Gitleaks 8.30.1 was run on 7 December 2026 at commit `967576d1da278a4490c19e89ae6c4f3575372f8d`: 86 commits and the working tree returned zero findings with only `.venv/` and `.venv313/` excluded from the working-tree scan. The later case-policy commits postdate that scan; repeat Gitleaks against the latest PR head before release.
 - OWASP ZAP has not been reported as run against an authorized local integrated application. Only run it against the team's own test instance with permission.
 - Do not claim the shared backend or production deployment has passed security testing based on the standalone workflow.
 
@@ -892,7 +892,7 @@ The automated results above describe the standalone security work only. They do 
 
 1. Complete the `.env.example` fix.
 2. Complete RBAC alignment.
-3. Update the outdated security test-count documentation to 83, based on the latest reproduced run.
+3. Keep security test-count documentation aligned with the latest verified CI result: 124 passed in 0.91 seconds on PR #3 head `44c681aa762e22fc73db4e40bb034c94ee137984`.
 4. Check all relevant documentation for stale role references.
 5. Rerun the full security suite.
 6. Regenerate Bandit, pip-audit and Gitleaks evidence.
@@ -1076,7 +1076,7 @@ These principles must remain in force throughout integration:
 
 Latest verified security CI revision: `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d`.
 
-- Python 3.13 security suite: **107 passed in 0.84 seconds**.
+- Python 3.13 security suite: **124 passed in 0.91 seconds**.
 - `pip check`: no broken requirements.
 - `pip-audit`: no known vulnerabilities in the isolated security-test dependency environment.
 - Bandit production-code scan step: passed.
