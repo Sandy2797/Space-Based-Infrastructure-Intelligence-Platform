@@ -76,7 +76,7 @@ The following controls are **not** claimed as implemented or production-ready:
 8. **Persistent image provenance:** The provenance model is in memory. Canonical storage key, media type, file size, hash timestamp, classification enum and database persistence must be agreed with Sandy and Nada.
 9. **Persistent audit:** Event names, redaction, retention, access policy and persistence must be integrated with Mohamed's shared audit work and Sandy's backend conventions.
 10. **API-level tests:** The 124 tests are standalone unit tests, including the new v0.2 case-action policy tests. Integrated login, 401/403, role-by-route, database-backed cross-user/case access, image-registration, tamper and persistent-audit tests remain pending.
-11. **Gitleaks and OWASP ZAP:** Gitleaks 8.30.1 scanned 103 commits (approximately 471,255 bytes) and the working tree (approximately 727,834 bytes) on 7 December 2026 at commit `4b1a6ce446a45106cee99bea4d4f8d89d4158df1`; both scans reported zero findings. The working-tree scan excluded only `.venv/` and `.venv313/`, with default detection rules retained. Repeat the scans after further security-relevant source changes and before final release. OWASP ZAP has not yet been run against an authorized integrated local application.
+11. **Gitleaks and OWASP ZAP:** Gitleaks 8.30.1 scanned 111 commits (approximately 474,086 bytes) and the working tree (approximately 728,521 bytes) on 7 December 2026 at commit `6fa7e806b42acba3a0a34f3a052f186512fb1ac4`; both scans reported zero findings. The working-tree scan excluded only `.venv/` and `.venv313/`, with default detection rules retained. Repeat the scans after further security-relevant source changes and before final release. OWASP ZAP has not yet been run against an authorized integrated local application.
 
 ## 4. Integration dependencies and safe sequence
 
@@ -97,8 +97,8 @@ PR #2 (backend) and PR #3 (security) are separate and both target `main`. Both c
 - [x] pip-audit passes for the CI security-test dependency environment.
 - [x] Bandit production-code workflow step succeeds.
 - [x] Security design, testing and handover documentation updated.
-- [x] Gitleaks 8.30.1 scan recorded on 7 December 2026 at commit `967576d`; 86 commits and the working tree returned zero findings within the documented scope.
-- [ ] Repeat Gitleaks against the latest PR head after the subsequent case-policy commits.
+- [x] Gitleaks 8.30.1 scan recorded on 7 December 2026 at commit `6fa7e806b42acba3a0a34f3a052f186512fb1ac4`; 111 commits and the working tree returned zero findings within the documented scope.
+- [ ] Rerun Gitleaks after any subsequent security-relevant source changes and before final release.
 - [ ] Complete human review of PR #3 and address review feedback.
 - [ ] Integrate with the reviewed shared backend and approved team contracts.
 - [ ] Add integrated authentication, authorization, upload, integrity and audit API tests.
