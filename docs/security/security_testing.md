@@ -12,7 +12,7 @@ python -m pytest security/tests -q
 ```
 
 Latest verified result with the dependency-audit workflow enabled:
-- **107 passed in 0.84 seconds** on security CI revision `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d` (Python 3.13).
+- **124 passed in 0.91 seconds** on PR #3 CI revision `44c681aa762e22fc73db4e40bb034c94ee137984` (Python 3.13).
 - `pip check`: no broken requirements found.
 - `pip-audit`: no known vulnerabilities found in the isolated workflow dependency environment.
 - Bandit production-code scan step: completed successfully.
@@ -23,6 +23,7 @@ The test suite covers:
 - JWT creation, signature validation, expiration, required claims, and unsupported-role rejection.
 - Security configuration validation.
 - Proposed role/permission helpers and isolated object-scope helper behavior.
+- Pure v0.2 case-action policy for admin, analyst and reviewer roles, including v1/v2 reviewer-assignment boundaries.
 - Streaming SHA-256 calculation and integrity verification outcomes.
 - Provenance model validation, immutability, and derivative-reference rules.
 - Audit-event model validation and structured JSON logging.
@@ -85,7 +86,7 @@ The Bandit workflow scan covers the standalone `security/` directory only. It is
 - Verify sensitive values are excluded from logs and persistent audit records.
 - Verify agreed retention and append-only/tamper-resistance controls.
 - Run OWASP ZAP only against the team's own authorized local test instance; triage alerts rather than treating every alert as confirmed.
-- Run Gitleaks against the latest source tree and full Git history before release.
+- Repeat Gitleaks after subsequent security-relevant changes and before release; the recorded scan and its exact commit are documented below.
 
 ## Current limitations
 
@@ -123,31 +124,4 @@ JSON scan reports:
 
 These results apply to the recorded commit and scan scope; they do not certify the complete integrated platform.
 
-
-## Gitleaks verification — 7 December 2026
-
-Gitleaks version: 8.30.1
-
-Scanned commit:
-`967576d1da278a4490c19e89ae6c4f3575372f8d`
-
-### Git history scan
-- Commits scanned: 86.
-- Scanned bytes: approximately 439,497.
-- Findings: 0.
-- Result: No leaks found.
-
-### Current working-tree scan
-- Scanned bytes: approximately 493,261.
-- Findings: 0.
-- Result: No leaks found.
-
-The local virtual environments `.venv/` and `.venv313/` were excluded because they contain installed third-party dependencies and test data. All default Gitleaks detection rules remained enabled.
-
-The initial unfiltered directory scan reported 422 generic-api-key matches, all located inside those virtual environments. The final scan excluded those directories rather than disabling any detection rule.
-
-### Evidence files
-- `security/reports/gitleaks-git-2026-12-07.json`
-- `security/reports/gitleaks-dir-2026-12-07.json`
-
-These results apply to the recorded commit and documented scan scope. They do not certify the complete integrated platform.
+The recorded scan was run on commit `967576d1da278a4490c19e89ae6c4f3575372f8d`, before the later case-action policy commits. Repeat both Gitleaks scans against the latest PR head before final release.
