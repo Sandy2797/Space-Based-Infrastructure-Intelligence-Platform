@@ -13,6 +13,7 @@ python -m pytest security/tests -q
 
 Latest verified result with the dependency-audit workflow enabled:
 - **124 passed in 1.07 seconds** on PR #3 CI revision `45586fe07ad8438e90632ecb5e3828788bdfd222` (Python 3.13).
+- **124 passed in 1.33 seconds** in the local Windows verification at PR #3 head `6fa7e806b42acba3a0a34f3a052f186512fb1ac4` (7 December 2026).
 - `pip check`: no broken requirements found.
 - `pip-audit`: no known vulnerabilities found in the isolated workflow dependency environment.
 - Bandit production-code scan step: completed successfully.
@@ -100,17 +101,17 @@ PR #2 contains the separate FastAPI backend implementation, but it remains an op
 Gitleaks version: 8.30.1
 
 Scanned commit:
-`4b1a6ce446a45106cee99bea4d4f8d89d4158df1`
+`6fa7e806b42acba3a0a34f3a052f186512fb1ac4`
 
 ### Git history scan
-- Scope: 103 commits.
-- Scanned bytes: approximately 471,255.
+- Scope: 111 commits.
+- Scanned bytes: approximately 474,086.
 - Result: No leaks found.
 - Findings: 0.
 
 ### Current working-tree scan
 - Scope: Project working tree.
-- Scanned bytes: approximately 727,834.
+- Scanned bytes: approximately 728,521.
 - Result: No leaks found.
 - Findings: 0.
 
@@ -124,4 +125,4 @@ JSON scan reports:
 
 These results apply to the recorded commit and scan scope; they do not certify the complete integrated platform.
 
-The recorded scan was run on the current PR #3 head `4b1a6ce446a45106cee99bea4d4f8d89d4158df1` after the case-action policy and evidence-mapping changes. Repeat the scans after any subsequent security-relevant source changes and before final release.
+The recorded scan was run on the current PR #3 head `6fa7e806b42acba3a0a34f3a052f186512fb1ac4` after the case-action policy and evidence-mapping changes. Repeat the scans after any subsequent security-relevant source changes and before final release.
