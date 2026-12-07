@@ -11,7 +11,7 @@
 
 The standalone security foundation provides password-hashing, access-token, role/permission, integrity, provenance, audit-event validation, upload-validation and automated test components.
 
-The latest verified GitHub Actions run for the security code/workflow revision `44c681aa762e22fc73db4e40bb034c94ee137984` completed successfully:
+The latest verified GitHub Actions run for the security code/workflow revision `45586fe07ad8438e90632ecb5e3828788bdfd222` completed successfully:
 
 | Check | Result |
 |---|---|
