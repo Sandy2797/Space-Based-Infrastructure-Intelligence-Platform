@@ -80,7 +80,7 @@ Confirm protected dashboard actions, case ownership/assignment semantics, role-t
 ## Verification
 
 Latest verified security CI result on PR #3 head `45586fe07ad8438e90632ecb5e3828788bdfd222`:
-- Python 3.13 security suite: 124 passed in 0.91 seconds.
+- Python 3.13 security suite: 124 passed in 1.07 seconds.
 - `pip check`: no broken requirements.
 - `pip-audit`: no known vulnerabilities in the isolated security-test environment.
 - Bandit production-code step: completed successfully.
