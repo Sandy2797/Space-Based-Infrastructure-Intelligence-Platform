@@ -12,7 +12,7 @@ python -m pytest security/tests -q
 ```
 
 Latest verified result with the dependency-audit workflow enabled:
-- **124 passed in 0.91 seconds** on PR #3 CI revision `44c681aa762e22fc73db4e40bb034c94ee137984` (Python 3.13).
+- **124 passed in 0.91 seconds** on PR #3 CI revision `45586fe07ad8438e90632ecb5e3828788bdfd222` (Python 3.13).
 - `pip check`: no broken requirements found.
 - `pip-audit`: no known vulnerabilities found in the isolated workflow dependency environment.
 - Bandit production-code scan step: completed successfully.
