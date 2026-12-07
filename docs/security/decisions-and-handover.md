@@ -23,6 +23,7 @@ The security branch contains:
 - Typed security audit-event validation and structured JSON logging.
 - Upload filename, extension, signature, size and SHA-256 validation.
 - Pure case-action authorization policy for Rana's v0.2 roles/actions, including v1 no-assignment and v2 assigned-reviewer rules.
+- Trusted-evidence metadata mapping note linking Nada's GeoTIFF/detection fields to the existing SHA-256 and provenance controls; no database schema or storage contract is assumed.
 - Standalone Python 3.13 security tests and GitHub Actions checks.
 
 These are reusable building blocks, not a completed integrated authentication or evidence system.
