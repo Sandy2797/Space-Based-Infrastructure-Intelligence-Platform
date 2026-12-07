@@ -16,7 +16,7 @@ The latest verified GitHub Actions run for the security code/workflow revision `
 | Check | Result |
 |---|---|
 | Python | 3.13.18 |
-| Security unit tests | **124 passed in 0.91 seconds** |
+| Security unit tests | **124 passed in 1.07 seconds** |
 | Dependency consistency (`pip check`) | No broken requirements found |
 | Dependency audit (`pip-audit`) | No known vulnerabilities found in the isolated security-test environment |
 | Bandit production-code scan | Workflow step completed successfully |
@@ -24,8 +24,8 @@ The latest verified GitHub Actions run for the security code/workflow revision `
 | Pull-request workflow | Success |
 
 Run evidence:
-- Push: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47726193569
-- Pull request: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47726204977
+- Push: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47726563573
+- Pull request: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47726568582
 
 The CI run verifies the standalone `security/` component and the dependencies installed specifically for that workflow. It does not audit the separate backend dependency set or certify the complete integrated application.
 
