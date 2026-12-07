@@ -758,7 +758,7 @@ These modules have not yet been fully connected to:
 
 Latest verified code/workflow revision:
 
-`8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d`
+`45586fe07ad8438e90632ecb5e3828788bdfd222`
 
 Both the push workflow and pull-request workflow completed successfully:
 
@@ -813,6 +813,12 @@ class Role(str, Enum):
 ```
 
 These identifiers match the initial roles proposed by Sandy. The role-to-permission mapping remains an integration proposal; do not treat it as final route-level policy until the team confirms each permission and object-scope rule.
+
+### v0.2 case-action policy preparation
+
+A pure policy helper now maps the accepted v0.2 case actions to admin, analyst and reviewer roles. It models v1 with no assignments and v2 with reviewer-only assigned-case access. Analysts can view permit status but not permit details; admins/reviewers can pass the case-action permission check, but permit payload disclosure must still pass the separate permit-record scope check. The helper is covered by 17 focused unit tests and is not wired into FastAPI or database queries.
+
+A separate evidence mapping note was added at docs/security/trusted-evidence-metadata-mapping.md. It maps Nada's metadata and detection payload to the existing integrity/provenance controls without creating shared models or migrations.
 
 ### Upload-policy hardening
 
@@ -1074,7 +1080,7 @@ These principles must remain in force throughout integration:
 
 ### Latest verified automated results
 
-Latest verified security CI revision: `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d`.
+Latest verified security CI revision: `45586fe07ad8438e90632ecb5e3828788bdfd222`.
 
 - Python 3.13 security suite: **124 passed in 0.91 seconds**.
 - `pip check`: no broken requirements.
