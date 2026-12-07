@@ -76,7 +76,7 @@ The following controls are **not** claimed as implemented or production-ready:
 8. **Persistent image provenance:** The provenance model is in memory. Canonical storage key, media type, file size, hash timestamp, classification enum and database persistence must be agreed with Sandy and Nada.
 9. **Persistent audit:** Event names, redaction, retention, access policy and persistence must be integrated with Mohamed's shared audit work and Sandy's backend conventions.
 10. **API-level tests:** The 124 tests are standalone unit tests, including the new v0.2 case-action policy tests. Integrated login, 401/403, role-by-route, database-backed cross-user/case access, image-registration, tamper and persistent-audit tests remain pending.
-11. **Gitleaks and OWASP ZAP:** Gitleaks 8.30.1 scanned 86 commits and the working tree on 7 December 2026 at commit `967576d1da278a4490c19e89ae6c4f3575372f8d`; both scans reported zero findings with only `.venv/` and `.venv313/` excluded from the working-tree scan. This scan predates the later case-policy commits, so repeat it against the latest PR head before release. OWASP ZAP has not yet been run against an authorized integrated local application.
+11. **Gitleaks and OWASP ZAP:** Gitleaks 8.30.1 scanned 103 commits (approximately 471,255 bytes) and the working tree (approximately 727,834 bytes) on 7 December 2026 at commit `4b1a6ce446a45106cee99bea4d4f8d89d4158df1`; both scans reported zero findings. The working-tree scan excluded only `.venv/` and `.venv313/`, with default detection rules retained. Repeat the scans after further security-relevant source changes and before final release. OWASP ZAP has not yet been run against an authorized integrated local application.
 
 ## 4. Integration dependencies and safe sequence
 
