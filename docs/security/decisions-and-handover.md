@@ -1,6 +1,6 @@
 # Security Decisions and Team Handover
 
-## Live repository state — 6 December 2026
+## Live repository state — 7 December 2026
 
 Repository: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform
 
@@ -22,6 +22,7 @@ The security branch contains:
 - Immutable provenance/processing-history validation.
 - Typed security audit-event validation and structured JSON logging.
 - Upload filename, extension, signature, size and SHA-256 validation.
+- Pure case-action authorization policy for Rana's v0.2 roles/actions, including v1 no-assignment and v2 assigned-reviewer rules.
 - Standalone Python 3.13 security tests and GitHub Actions checks.
 
 These are reusable building blocks, not a completed integrated authentication or evidence system.
@@ -76,12 +77,13 @@ Confirm protected dashboard actions, case ownership/assignment semantics, role-t
 
 ## Verification
 
-Latest verified security CI result on commit `ef79cd7e14ee9b7a74c0be91988b034bcd72cc0c`:
-- Python 3.13 security suite: 107 passed.
+Latest verified security CI result on PR #3 head `44c681aa762e22fc73db4e40bb034c94ee137984`:
+- Python 3.13 security suite: 124 passed in 0.91 seconds.
 - `pip check`: no broken requirements.
+- `pip-audit`: no known vulnerabilities in the isolated security-test environment.
 - Bandit production-code step: completed successfully.
 
-The updated workflow has passed: 107 tests, `pip check` with no broken requirements, `pip-audit` with no known vulnerabilities in the isolated security-test environment, and the production-code Bandit step. The workflow audits its isolated security-test dependencies, not Sandy's backend dependency set while PR #2 remains separate. Verified on CI revision `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d`.
+The workflow audits its isolated security-test dependencies, not Sandy's backend dependency set while PR #2 remains separate. The case-action unit tests cover v1 reviewer access without assignments and v2 assigned-only reviewer scope.
 
 ## Working rules
 
