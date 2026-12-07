@@ -100,17 +100,17 @@ PR #2 contains the separate FastAPI backend implementation, but it remains an op
 Gitleaks version: 8.30.1
 
 Scanned commit:
-`967576d1da278a4490c19e89ae6c4f3575372f8d`
+`4b1a6ce446a45106cee99bea4d4f8d89d4158df1`
 
 ### Git history scan
-- Scope: 86 commits.
-- Scanned bytes: approximately 439,497.
+- Scope: 103 commits.
+- Scanned bytes: approximately 471,255.
 - Result: No leaks found.
 - Findings: 0.
 
 ### Current working-tree scan
 - Scope: Project working tree.
-- Scanned bytes: approximately 493,261.
+- Scanned bytes: approximately 727,834.
 - Result: No leaks found.
 - Findings: 0.
 
@@ -124,4 +124,4 @@ JSON scan reports:
 
 These results apply to the recorded commit and scan scope; they do not certify the complete integrated platform.
 
-The recorded scan was run on commit `967576d1da278a4490c19e89ae6c4f3575372f8d`, before the later case-action policy commits. Repeat both Gitleaks scans against the latest PR head before final release.
+The recorded scan was run on the current PR #3 head `4b1a6ce446a45106cee99bea4d4f8d89d4158df1` after the case-action policy and evidence-mapping changes. Repeat the scans after any subsequent security-relevant source changes and before final release.
