@@ -781,7 +781,7 @@ They do not exercise real API login, refresh-token rotation, logout, protected F
 ### Other security checks
 
 - The repository contains prior Bandit and pip-audit report files. Treat those as historical report snapshots; the current CI checks above are the fresh evidence for the standalone security code and isolated dependencies.
-- Gitleaks 8.30.1 was run on 7 December 2026 at commit `967576d1da278a4490c19e89ae6c4f3575372f8d`: 86 commits and the working tree returned zero findings with only `.venv/` and `.venv313/` excluded from the working-tree scan. The later case-policy commits postdate that scan; repeat Gitleaks against the latest PR head before release.
+- Gitleaks 8.30.1 was run on 7 December 2026 at current PR #3 head `4b1a6ce446a45106cee99bea4d4f8d89d4158df1`: 103 commits (approximately 471,255 bytes) and the working tree (approximately 727,834 bytes) returned zero findings. The working-tree scan excluded only `.venv/` and `.venv313/`; default detection rules remained enabled. Repeat the scans after subsequent security-relevant source changes and before final release.
 - OWASP ZAP has not been reported as run against an authorized local integrated application. Only run it against the team's own test instance with permission.
 - Do not claim the shared backend or production deployment has passed security testing based on the standalone workflow.
 
@@ -1096,6 +1096,7 @@ Subsequent commits updated documentation and the handover. Pull the current remo
 - PR #3: open, targeting `main`, not merged.
 - All changes on the current remote branch are committed and visible in PR #3.
 - The guide's suggested name `feature/security` is not present on the remote; do not rename the active branch without agreement.
+- Latest Gitleaks scan (7 December 2026) at `4b1a6ce446a45106cee99bea4d4f8d89d4158df1`: 103 commits and current working tree scanned, zero findings within the documented scope.
 - PR #2 remains a separate open backend PR. Both PRs modify `.env.example` and `.gitignore`; reconcile the combined files during integration.
 
 ### Still unfinished
@@ -1107,7 +1108,7 @@ Subsequent commits updated documentation and the handover. Pull the current remo
 - Persistent evidence integrity and provenance.
 - Shared persistent audit integration.
 - Integrated API security tests.
-- Repeat Gitleaks against the latest full Git history and current working tree before release.
+- Repeat Gitleaks after subsequent security-relevant source changes and before release; the 7 December 2026 scan is recorded at the then-current PR #3 head.
 - Agreement with Nada on approved image formats, data permissions, AI evidence payload, image/model provenance, evidence quality and uncertainty metadata.
 
 ### GitHub status
