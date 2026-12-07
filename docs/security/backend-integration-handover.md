@@ -781,7 +781,7 @@ They do not exercise real API login, refresh-token rotation, logout, protected F
 ### Other security checks
 
 - The repository contains prior Bandit and pip-audit report files. Treat those as historical report snapshots; the current CI checks above are the fresh evidence for the standalone security code and isolated dependencies.
-- Gitleaks 8.30.1 was run on 7 December 2026 at current PR #3 head `4b1a6ce446a45106cee99bea4d4f8d89d4158df1`: 103 commits (approximately 471,255 bytes) and the working tree (approximately 727,834 bytes) returned zero findings. The working-tree scan excluded only `.venv/` and `.venv313/`; default detection rules remained enabled. Repeat the scans after subsequent security-relevant source changes and before final release.
+- Gitleaks 8.30.1 was run on 7 December 2026 at current PR #3 head `6fa7e806b42acba3a0a34f3a052f186512fb1ac4`: 111 commits (approximately 474,086 bytes) and the working tree (approximately 728,521 bytes) returned zero findings. The working-tree scan excluded only `.venv/` and `.venv313/`; default detection rules remained enabled. Repeat the scans after subsequent security-relevant source changes and before final release.
 - OWASP ZAP has not been reported as run against an authorized local integrated application. Only run it against the team's own test instance with permission.
 - Do not claim the shared backend or production deployment has passed security testing based on the standalone workflow.
 
@@ -1082,7 +1082,7 @@ These principles must remain in force throughout integration:
 
 Latest verified security CI revision: `45586fe07ad8438e90632ecb5e3828788bdfd222`.
 
-- Python 3.13 security suite: **124 passed in 0.91 seconds**.
+- Python 3.13 security suite: **124 passed in 1.07 seconds**.
 - `pip check`: no broken requirements.
 - `pip-audit`: no known vulnerabilities in the isolated security-test dependency environment.
 - Bandit production-code scan step: passed.
@@ -1096,7 +1096,7 @@ Subsequent commits updated documentation and the handover. Pull the current remo
 - PR #3: open, targeting `main`, not merged.
 - All changes on the current remote branch are committed and visible in PR #3.
 - The guide's suggested name `feature/security` is not present on the remote; do not rename the active branch without agreement.
-- Latest Gitleaks scan (7 December 2026) at `4b1a6ce446a45106cee99bea4d4f8d89d4158df1`: 103 commits and current working tree scanned, zero findings within the documented scope.
+- Latest Gitleaks scan (7 December 2026) at `6fa7e806b42acba3a0a34f3a052f186512fb1ac4`: 111 commits and current working tree scanned, zero findings within the documented scope.
 - PR #2 remains a separate open backend PR. Both PRs modify `.env.example` and `.gitignore`; reconcile the combined files during integration.
 
 ### Still unfinished
@@ -1168,7 +1168,7 @@ python -m pytest security\tests -v
 
 Never assume an earlier branch, commit, test result, PR status or teammate decision is still current.
 
-**Next practical priority:** Pull the current remote security branch, rerun local tests and the latest full-history Gitleaks scan, then proceed with shared-backend integration after PR #2 and the required team contracts are available.
+**Next practical priority:** Obtain Sandy's human review of PR #3, track PR #2's review and merge, and proceed with shared-backend integration after PR #2 and the required team contracts are available.
 
 ---
 
