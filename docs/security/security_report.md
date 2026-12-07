@@ -1,8 +1,9 @@
+
 # Trusted Data & Access Control — Security Report
 
 **Project:** Space-Based Infrastructure Intelligence Platform  
 **Workstream owner:** Seif Eldeen Ashraf El Sayed  
-**Report date:** 6 December 2026  
+**Report date:** 7 December 2026
 **Scope:** Standalone security foundation on `feature/seif-ashraf-security`  
 **Status:** Standalone component verified; shared-backend integration remains pending
 
@@ -74,7 +75,7 @@ The following controls are **not** claimed as implemented or production-ready:
 8. **Persistent image provenance:** The provenance model is in memory. Canonical storage key, media type, file size, hash timestamp, classification enum and database persistence must be agreed with Sandy and Nada.
 9. **Persistent audit:** Event names, redaction, retention, access policy and persistence must be integrated with Mohamed's shared audit work and Sandy's backend conventions.
 10. **API-level tests:** The 107 tests are standalone unit tests. Integrated login, 401/403, role-by-route, cross-user/case access, image-registration, tamper and persistent-audit tests remain pending.
-11. **Gitleaks and OWASP ZAP:** Earlier Gitleaks results covered an earlier tree/history and must be repeated against the latest branch. OWASP ZAP has not been reported as run against an authorized, integrated local app.
+11. **Gitleaks and OWASP ZAP:** Gitleaks was rerun on 7 December 2026 against the current branch history and working tree. Both scans reported zero findings within the documented scope. OWASP ZAP has not yet been run against an authorized integrated local application.
 
 ## 4. Integration dependencies and safe sequence
 

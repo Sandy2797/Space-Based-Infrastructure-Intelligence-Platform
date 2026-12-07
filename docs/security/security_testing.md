@@ -92,3 +92,62 @@ The Bandit workflow scan covers the standalone `security/` directory only. It is
 The unit tests exercise standalone security modules. They do not establish that authentication, refresh-token rotation, logout, FastAPI route protection, database-backed object authorization, persistent audit records, or image hash/provenance persistence have been integrated into the shared backend.
 
 PR #2 contains the separate FastAPI backend implementation, but it remains an open pull request rather than code merged into `main`. Complete the integration tests after the shared backend and agreed contracts are available.
+
+
+## Gitleaks verification — 7 December 2026
+
+Gitleaks version: 8.30.1
+
+Scanned commit:
+`967576d1da278a4490c19e89ae6c4f3575372f8d`
+
+### Git history scan
+- Scope: 86 commits.
+- Scanned bytes: approximately 439,497.
+- Result: No leaks found.
+- Findings: 0.
+
+### Current working-tree scan
+- Scope: Project working tree.
+- Scanned bytes: approximately 493,261.
+- Result: No leaks found.
+- Findings: 0.
+
+The local virtual environments `.venv/` and `.venv313/` were excluded because they contain installed third-party dependencies and test data. All default Gitleaks detection rules remained enabled.
+
+The initial unfiltered directory scan reported 422 generic-api-key matches, all located inside those virtual environments. The final source-tree scan excluded those directories rather than disabling any detection rule.
+
+JSON scan reports:
+- `security/reports/gitleaks-git-2026-12-07.json`
+- `security/reports/gitleaks-dir-2026-12-07.json`
+
+These results apply to the recorded commit and scan scope; they do not certify the complete integrated platform.
+
+
+## Gitleaks verification — 7 December 2026
+
+Gitleaks version: 8.30.1
+
+Scanned commit:
+`967576d1da278a4490c19e89ae6c4f3575372f8d`
+
+### Git history scan
+- Commits scanned: 86.
+- Scanned bytes: approximately 439,497.
+- Findings: 0.
+- Result: No leaks found.
+
+### Current working-tree scan
+- Scanned bytes: approximately 493,261.
+- Findings: 0.
+- Result: No leaks found.
+
+The local virtual environments `.venv/` and `.venv313/` were excluded because they contain installed third-party dependencies and test data. All default Gitleaks detection rules remained enabled.
+
+The initial unfiltered directory scan reported 422 generic-api-key matches, all located inside those virtual environments. The final scan excluded those directories rather than disabling any detection rule.
+
+### Evidence files
+- `security/reports/gitleaks-git-2026-12-07.json`
+- `security/reports/gitleaks-dir-2026-12-07.json`
+
+These results apply to the recorded commit and documented scan scope. They do not certify the complete integrated platform.
