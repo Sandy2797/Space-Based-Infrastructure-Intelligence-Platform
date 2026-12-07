@@ -11,12 +11,12 @@
 
 The standalone security foundation provides password-hashing, access-token, role/permission, integrity, provenance, audit-event validation, upload-validation and automated test components.
 
-The latest verified GitHub Actions run for the security code/workflow revision `8a9f58bd2bfb1f6575ef82100d6c9e2a76a0982d` completed successfully:
+The latest verified GitHub Actions run for the security code/workflow revision `44c681aa762e22fc73db4e40bb034c94ee137984` completed successfully:
 
 | Check | Result |
 |---|---|
 | Python | 3.13.18 |
-| Security unit tests | **107 passed in 0.84 seconds** |
+| Security unit tests | **124 passed in 0.91 seconds** |
 | Dependency consistency (`pip check`) | No broken requirements found |
 | Dependency audit (`pip-audit`) | No known vulnerabilities found in the isolated security-test environment |
 | Bandit production-code scan | Workflow step completed successfully |
@@ -24,8 +24,8 @@ The latest verified GitHub Actions run for the security code/workflow revision `
 | Pull-request workflow | Success |
 
 Run evidence:
-- Push: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47608828717
-- Pull request: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47608830573
+- Push: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47726193569
+- Pull request: https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/actions/runs/47726204977
 
 The CI run verifies the standalone `security/` component and the dependencies installed specifically for that workflow. It does not audit the separate backend dependency set or certify the complete integrated application.
 
@@ -43,7 +43,8 @@ The CI run verifies the standalone `security/` component and the dependencies in
 - Initial role identifiers: `admin`, `analyst`, and `reviewer`.
 - Permission helpers and deny-by-default behavior for unknown role/permission values.
 - Isolated object-scope helper functions.
-- The role identifiers align with the proposed initial User contract. The role-to-permission mapping is still a proposal and must not be treated as the approved production route policy.
+- Pure case-action policy aligned with Rana's v0.2 case contract: view, permit status/details, decision, recompute, history and reviewer assignment rules, with explicit v1/v2 assignment behavior.
+- The role identifiers align with the initial User contract. The v0.2 case-action mapping is now encoded in a pure, database-independent helper; it is not yet wired to FastAPI routes or authoritative database scope. Audit-event and other non-case permissions remain subject to their relevant team contracts.
 
 ### Evidence integrity and provenance
 - Streaming SHA-256 calculation.
@@ -69,13 +70,13 @@ The following controls are **not** claimed as implemented or production-ready:
 2. **Refresh and logout lifecycle:** No shared refresh-token/session table, rotation, reuse detection, logout revocation, or session persistence is implemented.
 3. **FastAPI enforcement:** No authentication dependency is wired into the actual protected backend routes. The standalone token decoder is not a complete request authentication flow.
 4. **Authoritative role and object checks:** The active user, role, ownership and assignment must be loaded from shared database records. Current helpers do not perform database queries.
-5. **Final RBAC policy:** Role names are aligned with the initial contract, but detailed role permissions, permit fields and case assignments remain pending team confirmation.
+5. **Database-backed RBAC enforcement:** The v0.2 case-action policy is implemented as a pure helper and covered by unit tests. It is not wired to FastAPI, database-backed assignments, list-query filtering, response redaction or HTTP status mapping.
 6. **Full raster validation:** Signature checking is only an early filter. The approved image-ingestion flow must parse the full file using its Rasterio/GDAL path. A TIFF-like header alone is not proof of a valid raster.
 7. **Storage restrictions:** The backend must constrain file references to an approved storage root/object store and prevent unsafe overwrite. The standalone hash helper does not define the team's storage boundary.
 8. **Persistent image provenance:** The provenance model is in memory. Canonical storage key, media type, file size, hash timestamp, classification enum and database persistence must be agreed with Sandy and Nada.
 9. **Persistent audit:** Event names, redaction, retention, access policy and persistence must be integrated with Mohamed's shared audit work and Sandy's backend conventions.
-10. **API-level tests:** The 107 tests are standalone unit tests. Integrated login, 401/403, role-by-route, cross-user/case access, image-registration, tamper and persistent-audit tests remain pending.
-11. **Gitleaks and OWASP ZAP:** Gitleaks was rerun on 7 December 2026 against the current branch history and working tree. Both scans reported zero findings within the documented scope. OWASP ZAP has not yet been run against an authorized integrated local application.
+10. **API-level tests:** The 124 tests are standalone unit tests, including the new v0.2 case-action policy tests. Integrated login, 401/403, role-by-route, database-backed cross-user/case access, image-registration, tamper and persistent-audit tests remain pending.
+11. **Gitleaks and OWASP ZAP:** Gitleaks 8.30.1 scanned 86 commits and the working tree on 7 December 2026 at commit `967576d1da278a4490c19e89ae6c4f3575372f8d`; both scans reported zero findings with only `.venv/` and `.venv313/` excluded from the working-tree scan. This scan predates the later case-policy commits, so repeat it against the latest PR head before release. OWASP ZAP has not yet been run against an authorized integrated local application.
 
 ## 4. Integration dependencies and safe sequence
 
@@ -96,7 +97,8 @@ PR #2 (backend) and PR #3 (security) are separate and both target `main`. Both c
 - [x] pip-audit passes for the CI security-test dependency environment.
 - [x] Bandit production-code workflow step succeeds.
 - [x] Security design, testing and handover documentation updated.
-- [ ] Repeat Gitleaks against the latest full Git history and current working tree.
+- [x] Gitleaks 8.30.1 scan recorded on 7 December 2026 at commit `967576d`; 86 commits and the working tree returned zero findings within the documented scope.
+- [ ] Repeat Gitleaks against the latest PR head after the subsequent case-policy commits.
 - [ ] Complete human review of PR #3 and address review feedback.
 - [ ] Integrate with the reviewed shared backend and approved team contracts.
 - [ ] Add integrated authentication, authorization, upload, integrity and audit API tests.
