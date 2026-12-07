@@ -73,6 +73,12 @@ def can_perform_case_action(
     disabled and all reviewers may access all cases. In v2, reviewer case
     actions require an active assignment. List endpoints must apply the same
     rule in their database query, not just filter results in the frontend.
+
+    This helper checks case-action roles and reviewer assignment only. Before
+    returning permit-record fields, the caller must also enforce the separate
+    permit-record scope policy (for example, can_access_permit_record) using
+    scope information loaded from trusted records. Never use this helper alone
+    to disclose permit details.
     """
 
     if not isinstance(assignments_enabled, bool) or not isinstance(is_assigned, bool):
