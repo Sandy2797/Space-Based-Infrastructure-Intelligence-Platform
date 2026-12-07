@@ -117,7 +117,7 @@ Latest live GitHub status checked on December 6, 2026:
 - Pull-request description: Populated with implementation scope, CI evidence and explicit integration limitations.
 - Human approval: None recorded. The only Copilot review entry says it could not perform a review because of quota; this is not a review or approval.
 
-The latest verified security code/workflow run completed successfully on commit `44c681aa762e22fc73db4e40bb034c94ee137984`:
+The latest verified security code/workflow run completed successfully on commit `45586fe07ad8438e90632ecb5e3828788bdfd222`:
 - 124 security tests passed on Python 3.13.
 - `pip check`: no broken requirements.
 - `pip-audit`: no known vulnerabilities found in the isolated security-test dependency environment.
@@ -892,7 +892,7 @@ The automated results above describe the standalone security work only. They do 
 
 1. Complete the `.env.example` fix.
 2. Complete RBAC alignment.
-3. Keep security test-count documentation aligned with the latest verified CI result: 124 passed in 0.91 seconds on PR #3 head `44c681aa762e22fc73db4e40bb034c94ee137984`.
+3. Keep security test-count documentation aligned with the latest verified CI result: 124 passed in 0.91 seconds on PR #3 head `45586fe07ad8438e90632ecb5e3828788bdfd222`.
 4. Check all relevant documentation for stale role references.
 5. Rerun the full security suite.
 6. Regenerate Bandit, pip-audit and Gitleaks evidence.
