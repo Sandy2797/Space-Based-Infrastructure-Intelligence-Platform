@@ -166,7 +166,7 @@ The backend supports PostgreSQL with native PostGIS geometry columns using SRID 
 
 | provider | VARCHAR(120) | NOT NULL | Satellite imagery provider |
 
-| file_reference | VARCHAR(512) | NOT NULL | Location or reference of the raster file |
+| file_reference | VARCHAR(512) | NOT NULL | Opaque raster reference string; current preparation service supplies the source basename. Production URI/key convention is not yet defined |
 
 | acquired_at | DateTime(timezone=True) | NOT NULL | Image acquisition timestamp |
 
@@ -242,11 +242,19 @@ The backend supports PostgreSQL with native PostGIS geometry columns using SRID 
 
 | observed_at | DateTime(timezone=True) | NOT NULL | Detection observation timestamp |
 
-| geometry | PostGIS GEOMETRY (SRID 4326); SQLite JSON | NOT NULL | Detection geometry: Point, Polygon, or MultiPolygon |
+| geometry | PostGIS GEOMETRY (SRID 4326); SQLite JSON | NOT NULL | Generic geometry storage; API accepts Point, Polygon, or MultiPolygon |
 
 | origin_category | VARCHAR(30) | NOT NULL | Classification of the detected change |
 
-| component_id | Integer | NULL allowed | Optional AI component identifier |\n| confidence | Float | NULL allowed; CHECK when supplied, 0 to 1 | Confidence score; null is preserved when unavailable |\n| change_score | Float | NULL allowed | Optional change score |\n| threshold | JSON | NULL allowed | Optional threshold metadata |\n| pixel_count | Integer | NULL allowed | Optional pixel count |\n| area_m2 | Float | NULL allowed | Optional detected area in square metres |\n| evidence_quality | JSON | NULL allowed | Optional structured evidence-quality metadata |\n| quality_flags | JSON | NULL allowed | Optional quality flags |\n| mask_reference | VARCHAR(512) | NULL allowed | Optional external mask reference |
+| component_id | Integer | NULL allowed | Optional AI component identifier |
+| confidence | Float | NULL allowed; CHECK when supplied, 0 to 1 | Confidence score; null is preserved when unavailable |
+| change_score | Float | NULL allowed | Optional change score |
+| threshold | JSON | NULL allowed | Optional threshold metadata |
+| pixel_count | Integer | NULL allowed | Optional pixel count |
+| area_m2 | Float | NULL allowed | Optional detected area in square metres |
+| evidence_quality | JSON | NULL allowed | Optional structured evidence-quality metadata |
+| quality_flags | JSON | NULL allowed | Optional quality flags |
+| mask_reference | VARCHAR(512) | NULL allowed | Optional external mask reference |
 
 | model_version | VARCHAR(120) | NOT NULL | Version identifier of the model producing the detection |
 
@@ -438,7 +446,15 @@ erDiagram
         datetime observed_at
         geometry geometry
         string origin_category
+        int component_id
         float confidence
+        float change_score
+        json threshold
+        int pixel_count
+        float area_m2
+        json evidence_quality
+        json quality_flags
+        string mask_reference
         string model_version
     }
 
@@ -458,7 +474,7 @@ erDiagram
 
 | Monitoring area geometry | Polygon or MultiPolygon |
 
-| Detection geometry | Point, Polygon, or MultiPolygon |
+| Detection geometry | Point, Polygon, or MultiPolygon; stored in generic PostGIS GEOMETRY (SRID 4326) |
 
 | Monitoring area CRS | EPSG:4326 |
 
