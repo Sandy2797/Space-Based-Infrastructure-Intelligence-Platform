@@ -61,7 +61,15 @@ erDiagram
         datetime observed_at
         geometry geometry
         string origin_category
+        int component_id
         float confidence
+        float change_score
+        json threshold
+        int pixel_count
+        float area_m2
+        json evidence_quality
+        json quality_flags
+        string mask_reference
         string model_version
     }
 ```
@@ -75,7 +83,7 @@ for native geographic geometry storage.
 |---|---|---|
 | MonitoringArea | geometry | GEOMETRY (SRID 4326) |
 | InfrastructureAsset | location | GEOMETRY (SRID 4326) |
-| Detection | geometry | POINT (SRID 4326) |
+| Detection | geometry | GEOMETRY (SRID 4326); Point, Polygon, or MultiPolygon values |
 
 SQLite remains supported for local development
 and automated testing, using JSON geometry storage.
@@ -102,7 +110,9 @@ These indexes support efficient geographic queries.
 - Geographic features use EPSG:4326.
 - PostgreSQL uses native PostGIS geometry storage.
 - SQLite uses JSON geometry storage.
-- Confidence scores range from 0 to 1.
+- Confidence is nullable; supplied values must be between 0 and 1.
+- Detection geometry accepts Point, Polygon, or MultiPolygon and is stored in the generic PostGIS GEOMETRY column.
+- Optional AI metadata includes component ID, change score, threshold, pixel count, area, evidence quality, quality flags, and mask reference.
 - Original satellite files are referenced, not modified.
 - Restricted data must not be committed to GitHub.
 
