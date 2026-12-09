@@ -270,6 +270,7 @@ Shapely is used to validate geometry and check whether the complete asset geomet
 
 ### Current Database Relationships
 
+```mermaid
 erDiagram
     MONITORING_AREA ||--o{ SATELLITE_IMAGE : contains
     MONITORING_AREA ||--o{ INFRASTRUCTURE_ASSET : contains
@@ -321,6 +322,8 @@ erDiagram
         string mask_reference
         string model_version
     }
+
+```
 
 **Important:** The diagram shows the implemented foreign key relationships, including the monitoring-area foreign keys for satellite images and infrastructure assets. Both use `ON DELETE RESTRICT`.
 
