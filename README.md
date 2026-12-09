@@ -81,7 +81,7 @@ Open:
 python -m pytest -q
 ```
 
-The reported local baseline before this update was 67 passing tests. Run the suite again after pulling changes and report the actual result from your machine.
+The previously verified local working-tree result was 106 passing tests. Test counts are branch- and revision-specific; rerun the command above after checking out this documentation branch and record the actual result rather than relying on a historical count.
 
 ## Current APIs
 
@@ -97,7 +97,9 @@ See [API reference](docs/API.md) for payloads, validation, filters and limitatio
 - Geometry storage and API output: EPSG:4326.
 - GeoJSON coordinate order: longitude, latitude.
 - PostgreSQL uses PostGIS geometry; SQLite uses JSON geometry.
-- Raster registration currently extracts metadata from a locally accessible raster. The image API registers metadata and a file reference; it does not upload or provide production object storage.
+- `prepare_image_registration(...)` separately extracts metadata from a locally accessible raster and prepares an API payload.
+- `POST /api/v1/images` only persists supplied metadata and a file-reference string; it does not upload or inspect raster bytes.
+- Production object storage, upload, and the stable file-reference convention remain pending.
 
 ## Data handling and safety
 

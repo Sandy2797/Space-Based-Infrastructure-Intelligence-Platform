@@ -38,8 +38,8 @@ The diagram represents the intended component communication, not a claim that ev
 **Owner:** Sandy
 
 Responsibilities:
-- Register approved satellite image metadata and file references.
-- Extract raster metadata.
+- Register caller-supplied satellite image metadata and file references through the API.
+- Prepare registration metadata separately by extracting raster metadata from a locally accessible file.
 - Validate geographic boundaries and asset geometries.
 - Transform supported geometries into EPSG:4326.
 - Store image, monitoring area, asset, and detection records.
@@ -109,7 +109,7 @@ Responsibilities:
 - GeoJSON coordinate order: longitude, latitude.
 - Monitoring areas: Polygon or MultiPolygon.
 - Infrastructure assets: supported GeoJSON geometry types.
-- Current detection geometry: Point.
+- Detection geometry: Point, Polygon, or MultiPolygon; PostgreSQL uses a generic PostGIS GEOMETRY column with SRID 4326.
 - Satellite images retain source CRS metadata.
 - Before and after images used in a detection must have matching CRS metadata.
 

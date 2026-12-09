@@ -75,10 +75,10 @@ This document records the Backend and GIS technical decisions, their rationale, 
 **Rules:**
 - Original satellite imagery must remain unchanged.
 - File references identify approved source imagery.
-- Raster metadata extraction is integrated with image registration.
+- Raster metadata extraction is performed by the separate `prepare_image_registration(...)` service using a locally accessible raster path. The service prepares metadata for registration; `POST /api/v1/images` only validates and persists the supplied metadata and file reference. It does not open or upload the raster.
 - Actual raster upload and production file/object storage are separate concerns.
 
-**Status:** Metadata registration, metadata extraction, and file references are implemented. Production file/object storage remains to be confirmed.
+**Status:** Metadata registration and the separate Rasterio metadata-preparation service are implemented and tested. The API persists caller-supplied metadata and an opaque file-reference string; the preparation service currently records the source filename (basename) in its payload. Production storage provider, URI/key convention, access mechanism, retention, and upload workflow remain to be confirmed.
 
 ## 8. API Architecture
 **Decision:** Use versioned REST APIs with JSON request and response formats.

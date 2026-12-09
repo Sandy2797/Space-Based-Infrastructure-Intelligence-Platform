@@ -92,7 +92,7 @@ Create request:
 
 The monitoring area must exist. Provider, file reference, and CRS must be non-empty. Acquisition time must be timezone-aware and is normalized to UTC. Width, height, and band count must be positive.
 
-**Important:** This endpoint registers metadata and a file reference. It does not upload a raster. Rasterio metadata extraction is available through the backend service `prepare_image_registration(file_path, monitoring_area_id, provider, acquired_at)`; callers must supply a locally accessible raster path to that service.
+**Important:** This endpoint registers metadata and a file reference only. It does not upload, open, validate, or extract metadata from the referenced raster. Raster metadata extraction and registration-payload preparation are provided separately by `prepare_image_registration(file_path, monitoring_area_id, provider, acquired_at)`, which requires a locally accessible raster path. The preparation service returns a `SatelliteImageCreate` payload; a caller can then submit that payload to this endpoint. No production upload endpoint or object-storage provider/reference convention is defined by this API.
 
 ## 5. Detections
 
@@ -153,6 +153,8 @@ The radius must be greater than zero and at most 100,000 metres. PostgreSQL uses
 FastAPI/Pydantic request validation errors also return 422.
 
 ## 7. Spatial and evidence conventions
+
+- Detection geometry supports GeoJSON `Point`, `Polygon`, and `MultiPolygon`; PostgreSQL stores normalized values in a generic `GEOMETRY` column with SRID 4326, not a Point-only column.
 
 - Geometry storage CRS: EPSG:4326.
 - GeoJSON positions use longitude, latitude.
