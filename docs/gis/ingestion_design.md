@@ -20,7 +20,7 @@ It stores:
 
 The acquisition timestamp must be timezone-aware and is normalized to UTC.
 
-Raster metadata extraction is integrated with registration. The endpoint stores metadata and a file reference; it does not upload the raster file or execute the AI model.
+Raster metadata extraction is a separate preparation step, not part of the API endpoint. `prepare_image_registration(file_path, monitoring_area_id, provider, acquired_at)` opens a locally accessible raster with Rasterio, extracts metadata, and prepares a `SatelliteImageCreate` payload. `POST /api/v1/images` accepts that metadata payload and persists it with a file-reference string; it does not open, upload, or verify the referenced raster. The production storage provider and file-reference convention remain undecided.
 
 ## 3. Monitoring Areas
 The monitoring area API accepts Polygon or MultiPolygon GeoJSON.
@@ -51,7 +51,7 @@ Endpoints:
 The collection endpoint supports monitoring area, asset type, and bounding-box filters.
 
 ## 5. Detection Geometry
-The current detection API accepts GeoJSON Point geometry with longitude and latitude coordinates.
+The detection API accepts GeoJSON Point, Polygon, and MultiPolygon geometry. Coordinates use longitude and latitude order.
 
 Detection records reference before and after satellite images. The backend validates that:
 - Both images exist.
@@ -62,7 +62,7 @@ Detection records reference before and after satellite images. The backend valid
 - The observation timestamp is timezone-aware.
 - Confidence is between 0 and 1.
 
-The current detection schema must not be assumed to support polygon masks. Any change to support AI-generated Polygon or MultiPolygon outputs requires agreement with the AI component owner and a corresponding database/API design review.
+The backend schema and API currently accept Point, Polygon, and MultiPolygon geometries. This describes the implemented backend schema, not final approval of AI output semantics; the AI component owner must still confirm the agreed payload, geometry meaning, CRS, and mask-reference convention.
 
 ## 6. Spatial Storage
 PostgreSQL uses PostGIS geometry columns with SRID 4326.
@@ -70,7 +70,7 @@ PostgreSQL uses PostGIS geometry columns with SRID 4326.
 Current geometry columns:
 - `monitoring_areas.geometry`: GEOMETRY.
 - `infrastructure_assets.location`: GEOMETRY.
-- `detections.geometry`: POINT.
+- `detections.geometry`: generic GEOMETRY (SRID 4326), accepting Point, Polygon, and MultiPolygon values.
 
 SQLite uses JSON geometry storage for local development and automated tests.
 
@@ -101,9 +101,9 @@ The database stores metadata and file references rather than raster bytes in ord
 - PostGIS spatial queries.
 
 **Pending:**
-- Production raster/object storage.
+- Production raster/object storage provider, upload workflow, file-reference convention, and access mechanism.
 - AI inference and evidence-quality integration.
-- Final AI geometry and detection contract.
+- Final AI payload semantics and evidence-quality contract (the backend geometry types are already implemented as Point, Polygon, and MultiPolygon).
 - Forecast integration.
 - Permit data integration.
 - NBVE integration.
