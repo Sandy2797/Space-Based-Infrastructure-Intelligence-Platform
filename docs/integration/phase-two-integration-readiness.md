@@ -99,3 +99,42 @@ python scripts/postgis_integration_check.py
 ```
 
 Use a disposable/clean test database for migration validation. Never point migration tests at production data. Do not commit `.env`, credentials, restricted imagery, permit records, model checkpoints or large raw datasets.
+
+
+## 8. Cross-PR contract reconciliation (checked 2026-12-09)
+
+The following items are recorded from the current PR #3 security handover/discussion, PR #5 NBVE review, and PR #6 coordination discussion. They are **implementation proposals and review findings, not owner-approved final contracts**. Keep them provisional until the named owners confirm them.
+
+### Authentication and API response proposal
+- Use FastAPI's standard error response shape `{"detail":"..."}`; do not carry forward the older `{"error":"...","message":"..."}` draft.
+- Include a display name / `full_name` on the shared User record and return it as `name` from login and `/auth/me`.
+- V1 proposal: short-lived access token only, 900-second (15-minute) lifetime; no refresh-session endpoint in v1. Refresh sessions and logout revocation are deferred to v2. This is a proposal pending Sandy, Seif and Rana approval, not a claim that revocation exists.
+- Use one authoritative User model, one DB Base/session and one audit persistence service. Security helpers must integrate with these rather than creating parallel application models.
+
+### Case, permit and asset semantics
+- Keep reviewer assignment out of v1 if the team confirms the current proposal that any reviewer can access and decide all cases; defer assigned-only access to v2. Record the final decision with Sandy, Rana and Seif.
+- Unknown `human_made` change type is not evidence that a permit check is irrelevant. Represent it as `insufficient_data` / needs-more-information (or an explicit missing-input state). Use `not_applicable` only when the known origin/change type is outside permit scope.
+- Do not return `no_record` unless an actual permit lookup completed successfully and found no record. Until a permit integration exists, preserve the permit input as unknown/unavailable.
+- Distinguish a successful asset lookup that found no nearby asset from an asset dataset that is missing, unavailable or not loaded. The no-nearby-asset baseline is valid only after a successful lookup; unavailable coverage must not silently lower impact.
+
+### Geometry and evidence semantics
+- Do not conflate Nada's exploratory Dynamic World transition-quality distribution (`quality_0_pct` … `quality_255_pct`) with Rana's proposed image-quality category (`good/fair/poor/unknown`) and cloud/alignment metadata. Preserve them as distinct concepts until Nada approves the mapping.
+- PR #5 review proposes retaining Point `geometry` for map markers and adding nullable Polygon `footprint` for the detected area, deriving the Point from the footprint centroid where needed. This differs from the current backend's Point/Polygon/MultiPolygon `geometry` union. Do not change schema or migrate until Sandy, Nada and Rana approve one v1 contract.
+- Preserve the AI evidence fields and their meanings (including `change_score`, `threshold`, `threshold_method`, `pixel_count`, `area_m2`, `mask_reference`, model version and quality flags); do not silently drop or reinterpret them while assembling case responses.
+- Continue to distinguish original-image SHA-256 from derived-artifact hashes. Persisted provenance and the approved object-storage reference remain unresolved.
+
+### PR dependency graph — current review guardrails
+- PR #2 targets `main` and is currently reported mergeable with its backend Python 3.13 check previously passing; human review and clean-database migration validation remain required.
+- PR #3 is a standalone security foundation. Its reported test results do not demonstrate shared User/session, protected-route, evidence-provenance or persistent-audit integration.
+- PR #4 and PR #5 target `feature/ai-integration`; PR #4's branch name is `feature/nbve-dashboad` (spelling as currently published). PR #6 is a draft targeting `main`. Their branch ancestry and intended stacking order must be agreed before retargeting or rebasing.
+- PR #13 contains backend/GIS documentation corrections and targets the backend feature branch; it is separate from the local uncommitted working-tree changes.
+- Do not merge, retarget, rebase or force-push dependent team branches as a substitute for resolving the ownership and contract decisions above.
+
+### Owner confirmation required to close these decisions
+- **Nada:** approve source CRS/coordinate convention, footprint geometry, AI quality fields and NoData handling, representative detection payload and artifact semantics.
+- **Rana:** approve case states/decision payload, reviewer access policy, geometry needed by the map, image-quality fields and asset criticality/lookup behavior.
+- **Seif:** approve shared User/auth integration, 900-second access-token proposal, v1/v2 session boundary, role/object-scope rules and provenance integration.
+- **Mohamed:** approve audit event names and fields, actor/target identifiers, redaction, retention, visibility and feedback/decision event coverage.
+- **Sandy:** approve shared schema/migration and storage boundaries, API response conventions, CRS validation, and final integration sequence.
+
+These confirmations are external dependencies; do not mark the corresponding acceptance checks complete based on this document alone.
