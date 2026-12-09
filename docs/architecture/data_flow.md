@@ -64,9 +64,9 @@ Implemented database entities:
 
 The backend supports PostgreSQL with PostGIS for native geometry storage and spatial queries. This configuration has been tested locally using Docker. SQLite is supported for development and automated tests.
 
-Current geometry storage uses EPSG:4326. Monitoring area and infrastructure asset geometries are transformed into this CRS. Detection geometry is currently Point.
+Current geometry storage uses EPSG:4326. Monitoring area and infrastructure asset geometries are transformed into this CRS. Detection requests accept Point, Polygon, and MultiPolygon; PostgreSQL stores detections in a generic PostGIS GEOMETRY column with SRID 4326.
 
-Satellite image metadata and file references are stored in the database. Registration does not itself upload or process the referenced raster file.
+Satellite image metadata and file-reference strings are stored in the database. The separate `prepare_image_registration(...)` service extracts metadata from a locally accessible raster and prepares a registration payload. The image API itself only persists supplied metadata and a reference; it does not upload, open, or process the raster. Production storage remains undecided.
 
 Original satellite imagery must remain unchanged. Production file/object storage remains to be selected.
 
