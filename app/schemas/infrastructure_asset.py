@@ -27,9 +27,8 @@ class InfrastructureAssetCreate(BaseModel):
         min_length=1,
         max_length=80,
     )
-
+    criticality: int = Field(ge=1, le=5)
     crs: str = STORAGE_CRS
-
     location: dict[str, Any]
 
     @field_validator("crs")
@@ -98,7 +97,8 @@ class InfrastructureAssetResponse(BaseModel):
     asset_name: str
 
     asset_type: str
-
+    criticality: int | None
     location: dict[str, Any]
 
     location_crs: Literal["EPSG:4326"] = STORAGE_CRS
+    

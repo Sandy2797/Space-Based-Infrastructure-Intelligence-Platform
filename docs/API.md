@@ -141,6 +141,26 @@ Nearby query:
 
 The radius must be greater than zero and at most 100,000 metres. PostgreSQL uses PostGIS geography distance; SQLite tests use a local metric projection. Results are restricted to the asset's monitoring area.
 
+### Detection recommendation
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/{detection_id}/recommendation` | Evaluate a stored detection and return its NBVE recommendation. |
+
+Example:
+
+`GET /api/v1/detections/{detection_id}/recommendation`
+
+The detection must exist. The endpoint builds the NBVE input from the stored confidence, origin category, `quality_level`, `change_type`, and area. It also retrieves the nearest infrastructure asset in the same monitoring area and supplies its criticality and distance when available. If no assets are registered, the recommendation explicitly flags that condition. The separate `evidence_quality` and `quality_flags` metadata are persisted and returned, but are not automatically converted into `quality_level`; that field remains `unknown` until the evidence-quality criteria are validated. An unknown detection ID returns 404.
+
+### Stateless NBVE evaluation
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/nbve/evaluate` | Evaluate NBVE inputs supplied in the request body. |
+
+This endpoint evaluates the supplied inputs directly; it does not require a stored detection ID. See the NBVE schema and examples in the integration handover documentation.
+
 ## 6. Responses and errors
 
 | Status | Meaning |

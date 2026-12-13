@@ -34,6 +34,7 @@ def to_asset_response(
         asset_type=record.asset_type,
         location=from_storage(record.location),
         location_crs=STORAGE_CRS,
+        criticality=record.criticality,
     )
 
 @router.post(
@@ -91,6 +92,7 @@ def create_infrastructure_asset(
         asset_name=asset.asset_name,
         asset_type=asset.asset_type,
         location=stored_location,
+        criticality=asset.criticality,
     )
 
     db.add(record)

@@ -31,6 +31,13 @@ class DetectionCreate(BaseModel):
 
     component_id: int | None = Field(default=None, ge=0)
     origin_category: Literal["human_made", "natural", "uncertain"]
+    quality_level: Literal["good", "fair", "poor", "unknown"] = "unknown"
+    change_type: Literal[
+        "construction",
+        "demolition",
+        "land_disturbance",
+        "other",
+    ] | None = None
 
     confidence: float | None = Field(default=None, ge=0, le=1)
     change_score: float | None = None
