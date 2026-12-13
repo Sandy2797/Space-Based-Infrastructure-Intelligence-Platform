@@ -228,3 +228,27 @@ def test_end_to_end_asset_detection_and_recommendation(
         detection["id"] == detection_id
         for detection in nearby_detections
     )
+
+
+def test_recommendation_prefers_critical_asset_over_nearest(monitoring_area):
+    for name, latitude, criticality in (
+        ("Minor asset", 30.05, 1),
+        ("Critical asset", 30.0502, 5),
+    ):
+        response = client.post(
+            "/api/v1/infrastructure-assets",
+            json={
+                "monitoring_area_id": monitoring_area,
+                "asset_name": name,
+                "asset_type": "building",
+                "location": {"type": "Point", "coordinates": [31.05, latitude]},
+                "criticality": criticality,
+            },
+        )
+        assert response.status_code == 201, response.text
+
+    detection_id = create_detection(monitoring_area_id=monitoring_area)
+    response = client.get(f"/api/v1/detections/{detection_id}/recommendation")
+
+    assert response.status_code == 200
+    assert response.json()["factors"]["I"] == 1.0

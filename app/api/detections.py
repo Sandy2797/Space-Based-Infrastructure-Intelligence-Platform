@@ -17,7 +17,7 @@ from app.models.detection import DetectionDB
 from app.models.infrastructure_asset import InfrastructureAssetDB
 from app.models.satellite_image import SatelliteImageDB
 from app.schemas.nbve import NbveInput, Recommendation
-from app.services.nbve import evaluate
+from app.services.nbve import evaluate, get_default_config
 from app.schemas.detection import (
     DetectionCreate,
     DetectionResponse,
@@ -250,39 +250,28 @@ def get_nearest_asset_context(
         interleaved=False,
     )
 
-    nearest_asset = None
-    nearest_distance = None
+    cfg = get_default_config()
+    candidates = []
 
     for asset in assets:
-        asset_geometry = shape(
-            from_storage(asset.location)
-        )
-
         projected_asset = transform_shape(
-            asset_geometry,
+            shape(from_storage(asset.location)),
             project,
             interleaved=False,
         )
-
-        distance = projected_detection.distance(
-            projected_asset
+        distance = float(projected_detection.distance(projected_asset))
+        proximity = max(
+            0.0,
+            min(1.0, (cfg.far_m - distance) / (cfg.far_m - cfg.near_m)),
         )
+        impact = (asset.criticality or 0) / 5 * proximity
 
-        if (
-            nearest_distance is None
-            or distance < nearest_distance
-        ):
-            nearest_distance = distance
-            nearest_asset = asset
+        # Highest impact wins; the closer asset breaks a tie.
+        candidates.append((impact, -distance, asset.criticality))
 
-    if nearest_asset is None or nearest_distance is None:
-        return None, None, "no_assets"
+    _, negative_distance, criticality = max(candidates, key=lambda c: c[:2])
 
-    return (
-        nearest_asset.criticality,
-        float(nearest_distance),
-        "available",
-    )
+    return criticality, -negative_distance, "available"
 
 @router.get(
     "/{detection_id}/recommendation",
