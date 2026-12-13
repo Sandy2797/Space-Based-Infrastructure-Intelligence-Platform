@@ -12,6 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.database import Base
+from app.models.user import UserDB  # noqa: F401  (foreign key target)
 
 
 def utc_now() -> datetime:
@@ -54,7 +55,13 @@ class CaseDB(Base):
         JSON(none_as_null=True), nullable=True
     )
     assigned_reviewer_id: Mapped[str | None] = mapped_column(
-        String(36), nullable=True
+        ForeignKey(
+            "users.id",
+            name="fk_cases_assigned_reviewer_id_users",
+            ondelete="RESTRICT",
+        ),
+        nullable=True,
+        index=True,
     )
 
 
@@ -71,7 +78,14 @@ class CaseDecisionDB(Base):
         DateTime(timezone=True), nullable=False, default=utc_now
     )
     # Stays null until authentication is integrated.
-    reviewer_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reviewer_id: Mapped[str | None] = mapped_column(
+        ForeignKey(
+            "users.id",
+            name="fk_case_decisions_reviewer_id_users",
+            ondelete="RESTRICT",
+        ),
+        nullable=True,
+    )
     decision: Mapped[str] = mapped_column(String(30), nullable=False)
     chosen_action: Mapped[str | None] = mapped_column(String(2), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)

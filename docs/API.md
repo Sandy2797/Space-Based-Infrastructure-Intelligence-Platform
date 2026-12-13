@@ -178,6 +178,7 @@ A decision on a case in a status that does not allow it returns 409.
 
 Provisional until agreed with the team:
 
+- A `users` table exists, but nothing creates accounts or logs users in yet.
 - **No authentication or role checks.** Decisions are stored without a reviewer identity, and no audit-log entry is written.
 - No permit check exists, so `permit.record_ref` and `permit.checked_at` are always null.
 - `nearest_asset` is the highest-impact asset within 1000 m, which is not always the closest one.

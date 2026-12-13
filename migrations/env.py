@@ -11,6 +11,7 @@ import app.models.satellite_image
 import app.models.detection
 import app.models.infrastructure_asset
 import app.models.case
+import app.models.user
 
 
 config = context.config
