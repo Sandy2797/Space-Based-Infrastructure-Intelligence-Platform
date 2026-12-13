@@ -1,4 +1,4 @@
-from sqlalchemy import text
+
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -12,12 +12,6 @@ from app.models.infrastructure_asset import InfrastructureAssetDB
 from app.models.satellite_image import SatelliteImageDB
 from app.models.detection import DetectionDB
 
-with engine.connect() as connection:
-    postgis_version = connection.execute(
-        text("SELECT PostGIS_Full_Version()")
-    ).scalar_one()
-
-print("PostGIS version:", postgis_version)
 
 def main():
     if engine.dialect.name != "postgresql":
@@ -29,7 +23,8 @@ def main():
     marker = uuid4().hex[:12]
     area_name = f"PostGIS Integration {marker}"
 
-with TestClient(app) as client:
+    client = TestClient(app)
+    client.__enter__()
     area_id = None
 
     print("Connected database:", engine.dialect.name)
