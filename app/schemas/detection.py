@@ -25,12 +25,21 @@ DetectionGeometry = PointGeometry | PolygonGeometry | MultiPolygonGeometry
 class DetectionCreate(BaseModel):
     before_image_id: int = Field(gt=0)
     after_image_id: int = Field(gt=0)
+    # Detection geometry must already be longitude/latitude in EPSG:4326.
+    crs: Literal["EPSG:4326"] = "EPSG:4326"
     observed_at: datetime
 
     geometry: DetectionGeometry
 
     component_id: int | None = Field(default=None, ge=0)
     origin_category: Literal["human_made", "natural", "uncertain"]
+    quality_level: Literal["good", "fair", "poor", "unknown"] = "unknown"
+    change_type: Literal[
+        "construction",
+        "demolition",
+        "land_disturbance",
+        "other",
+    ] | None = None
 
     confidence: float | None = Field(default=None, ge=0, le=1)
     change_score: float | None = None

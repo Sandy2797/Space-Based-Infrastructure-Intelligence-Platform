@@ -9,6 +9,7 @@ from sqlalchemy import (
     Integer,
     JSON,
     String,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,6 +24,15 @@ class DetectionDB(Base):
         CheckConstraint(
             "confidence IS NULL OR (confidence >= 0 AND confidence <= 1)",
             name="ck_detections_confidence",
+        ),
+        CheckConstraint(
+            "quality_level IN ('good', 'fair', 'poor', 'unknown')",
+            name="ck_detections_quality_level",
+        ),
+        CheckConstraint(
+            "change_type IS NULL OR change_type IN "
+            "('construction', 'demolition', 'land_disturbance', 'other')",
+            name="ck_detections_change_type",
         ),
     )
 
@@ -61,6 +71,18 @@ class DetectionDB(Base):
     origin_category: Mapped[str] = mapped_column(
         String(30),
         nullable=False,
+    )
+
+    quality_level: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="unknown",
+        server_default=text("'unknown'"),
+    )
+
+    change_type: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True,
     )
 
     confidence: Mapped[float | None] = mapped_column(

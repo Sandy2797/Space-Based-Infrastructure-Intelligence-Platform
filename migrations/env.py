@@ -21,6 +21,35 @@ if config.config_file_name is not None:
 # Enable Alembic automatic model detection.
 target_metadata = Base.metadata
 
+# PostGIS-managed objects must not be treated as application objects.
+POSTGIS_SYSTEM_TABLES = {
+    "spatial_ref_sys",
+    "topology",
+    "layer",
+}
+
+# These indexes are intentionally created and managed by our
+# PostGIS migration rather than SQLAlchemy model metadata.
+POSTGIS_MANAGED_INDEXES = {
+    "idx_monitoring_areas_geometry_gist",
+    "idx_infrastructure_assets_location_gist",
+    "idx_detections_geometry_gist",
+}
+
+
+def include_object(object, name, type_, reflected, compare_to):
+    """Exclude extension objects and preserve manually managed indexes."""
+
+    if type_ == "table" and reflected:
+        if name in POSTGIS_SYSTEM_TABLES:
+            return False
+
+    if type_ == "index" and reflected:
+        if name in POSTGIS_MANAGED_INDEXES:
+            return False
+
+    return True
+
 
 def run_migrations_offline() -> None:
     context.configure(
@@ -30,6 +59,7 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
         render_as_batch=str(DATABASE_URL).startswith("sqlite:"),
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -46,6 +76,7 @@ def run_migrations_online() -> None:
             render_as_batch=(
                 connection.dialect.name == "sqlite"
             ),
+            include_object=include_object,
         )
 
         with context.begin_transaction():

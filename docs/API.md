@@ -92,6 +92,8 @@ Create request:
 
 The monitoring area must exist. Provider, file reference, and CRS must be non-empty. Acquisition time must be timezone-aware and is normalized to UTC. Width, height, and band count must be positive.
 
+`file_reference` is a storage key or URI that must stay unique and resolvable. A shared storage location is not agreed yet.
+
 **Important:** This endpoint registers metadata and a file reference. It does not upload a raster. Rasterio metadata extraction is available through the backend service `prepare_image_registration(file_path, monitoring_area_id, provider, acquired_at)`; callers must supply a locally accessible raster path to that service.
 
 ## 5. Detections
@@ -126,7 +128,7 @@ Current create request shape:
 }
 ```
 
-Geometry supports Point, Polygon, and MultiPolygon. The before and after image IDs must be different, exist, belong to the same monitoring area, have chronologically ordered acquisition times, and have matching CRS strings. `observed_at` must include timezone information. Detection geometry is transformed to EPSG:4326 and must be covered by the monitoring-area geometry.
+Geometry supports Point, Polygon, and MultiPolygon. Coordinates must be longitude, latitude in EPSG:4326. The optional `crs` field accepts only `EPSG:4326`; any other value returns 422, so projected coordinates must be converted before sending. `quality_level` (`good`, `fair`, `poor`, `unknown`) defaults to `unknown`. `change_type` is optional; a Bare-to-Built transition alone is not confirmed construction. The before and after image IDs must be different, exist, belong to the same monitoring area, have chronologically ordered acquisition times, and have matching CRS strings. `observed_at` must include timezone information. Detection geometry is transformed to EPSG:4326 and must be covered by the monitoring-area geometry.
 
 The category is `human_made`, `natural`, or `uncertain`. Confidence is optional and, when supplied, must be between 0 and 1. The API retains optional component, change-score, threshold, pixel-count, area, evidence-quality, quality-flag, and mask-reference metadata. Model version is required.
 
