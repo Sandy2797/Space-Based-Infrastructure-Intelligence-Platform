@@ -25,6 +25,8 @@ DetectionGeometry = PointGeometry | PolygonGeometry | MultiPolygonGeometry
 class DetectionCreate(BaseModel):
     before_image_id: int = Field(gt=0)
     after_image_id: int = Field(gt=0)
+    # Detection geometry must already be longitude/latitude in EPSG:4326.
+    crs: Literal["EPSG:4326"] = "EPSG:4326"
     observed_at: datetime
 
     geometry: DetectionGeometry
