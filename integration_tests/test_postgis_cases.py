@@ -1,0 +1,79 @@
+from datetime import datetime, timezone
+
+from geoalchemy2.shape import from_shape
+from shapely.geometry import Polygon
+from sqlalchemy.orm import Session
+
+from app.models.monitoring_area import MonitoringAreaDB
+from app.models.satellite_image import SatelliteImageDB
+
+
+def test_detection_with_footprint_creates_case_on_postgis(
+    postgres_client,
+    postgres_connection,
+):
+    area = Polygon([(31.0, 30.0), (31.1, 30.0), (31.1, 30.1), (31.0, 30.1)])
+
+    with Session(
+        bind=postgres_connection,
+        join_transaction_mode="create_savepoint",
+    ) as db:
+        record = MonitoringAreaDB(
+            name="PostGIS Case Area",
+            crs="EPSG:4326",
+            geometry=from_shape(area, srid=4326),
+        )
+        db.add(record)
+        db.flush()
+        images = [
+            SatelliteImageDB(
+                monitoring_area_id=record.id,
+                provider="Integration Test",
+                file_reference=f"case-{day}.tif",
+                acquired_at=datetime(2026, 12, day, tzinfo=timezone.utc),
+                crs="EPSG:4326",
+                width=100,
+                height=100,
+                band_count=3,
+            )
+            for day in (1, 2)
+        ]
+        db.add_all(images)
+        db.commit()
+        before_id, after_id = [image.id for image in images]
+
+    response = postgres_client.post(
+        "/api/v1/detections",
+        json={
+            "before_image_id": before_id,
+            "after_image_id": after_id,
+            "observed_at": "2026-12-02T00:00:00Z",
+            "geometry": {"type": "Point", "coordinates": [31.05, 30.05]},
+            "footprint": {
+                "type": "Polygon",
+                "coordinates": [[
+                    [31.049, 30.049],
+                    [31.051, 30.049],
+                    [31.051, 30.051],
+                    [31.049, 30.049],
+                ]],
+            },
+            "origin_category": "human_made",
+            "change_type": "construction",
+            "confidence": 0.9,
+            "model_version": "integration-test",
+        },
+    )
+    assert response.status_code == 201, response.text
+    detection_id = response.json()["id"]
+
+    page = postgres_client.get("/api/v1/cases", params={"limit": 200}).json()
+    case = next(
+        c for c in page["items"] if c["detection_id"] == detection_id
+    )
+    decision = postgres_client.post(
+        f"/api/v1/cases/{case['id']}/decision",
+        json={"decision": "dismiss"},
+    )
+    assert decision.status_code == 200, decision.text
+    assert decision.json()["status"] == "dismissed"

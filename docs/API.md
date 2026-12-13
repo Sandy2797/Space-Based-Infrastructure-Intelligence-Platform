@@ -163,6 +163,28 @@ The detection must exist. The endpoint builds the NBVE input from the stored con
 
 This endpoint evaluates the supplied inputs directly; it does not require a stored detection ID. See the NBVE schema and examples in the integration handover documentation.
 
+## Verification cases
+
+A case is created automatically with each new detection, and the NBVE result is stored on it. `GET /api/v1/detections/{id}/recommendation` still calculates a fresh result, so it can differ from the stored one if assets change later.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/detections/{detection_id}` | Retrieve one detection |
+| GET | `/api/v1/cases` | List cases. Filters: `status`, `band`, `origin_category`, `permit_status`, `q`, `limit`, `offset` |
+| GET | `/api/v1/cases/{case_id}` | Retrieve one case |
+| POST | `/api/v1/cases/{case_id}/decision` | Record `choose_action`, `confirm_change` or `dismiss` |
+
+A decision on a case in a status that does not allow it returns 409.
+
+Provisional until agreed with the team:
+
+- **No authentication or role checks.** Decisions are stored without a reviewer identity, and no audit-log entry is written.
+- No permit check exists, so `permit.record_ref` and `permit.checked_at` are always null.
+- `nearest_asset` is the highest-impact asset within 1000 m, which is not always the closest one.
+- The engine reads the detection's `quality_level` field, not `evidence_quality.quality_level`.
+
+For detections stored before this change, run `python -m scripts.backfill_cases` once.
+
 ## 6. Responses and errors
 
 | Status | Meaning |

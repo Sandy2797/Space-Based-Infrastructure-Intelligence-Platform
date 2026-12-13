@@ -68,6 +68,16 @@ class DetectionDB(Base):
         nullable=False,
     )
 
+    footprint: Mapped[dict | None] = mapped_column(
+        geojson_column("POLYGON"),
+        nullable=True,
+    )
+
+    forecast: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True),
+        nullable=True,
+    )
+
     origin_category: Mapped[str] = mapped_column(
         String(30),
         nullable=False,

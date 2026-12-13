@@ -10,6 +10,7 @@ import app.models.monitoring_area
 import app.models.satellite_image
 import app.models.detection
 import app.models.infrastructure_asset
+import app.models.case
 
 
 config = context.config

@@ -22,12 +22,20 @@ class MultiPolygonGeometry(BaseModel):
 DetectionGeometry = PointGeometry | PolygonGeometry | MultiPolygonGeometry
 
 
+class Forecast(BaseModel):
+    risk: float = Field(ge=0, le=1)
+    window_days: int = Field(gt=0)
+    uncertainty: float = Field(ge=0, le=1)
+
+
 class DetectionCreate(BaseModel):
     before_image_id: int = Field(gt=0)
     after_image_id: int = Field(gt=0)
     observed_at: datetime
 
     geometry: DetectionGeometry
+    footprint: PolygonGeometry | None = None
+    forecast: Forecast | None = None
 
     component_id: int | None = Field(default=None, ge=0)
     origin_category: Literal["human_made", "natural", "uncertain"]

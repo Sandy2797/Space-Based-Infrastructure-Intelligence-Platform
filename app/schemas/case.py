@@ -1,0 +1,69 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.schemas.nbve import (
+    ActionId,
+    ChangeType,
+    OriginCategory,
+    PermitStatus,
+    Recommendation,
+)
+
+CaseStatus = Literal[
+    "new",
+    "needs_more_information",
+    "ready_for_review",
+    "in_review",
+    "awaiting_verification",
+    "confirmed_change",
+    "dismissed",
+    "closed",
+]
+
+
+class CasePermit(BaseModel):
+    status: PermitStatus
+    record_ref: str | None = None
+    checked_at: datetime | None = None
+
+
+class NearestAsset(BaseModel):
+    id: int
+    name: str
+    type: str
+    criticality: int | None
+    distance_m: float
+    location: tuple[float, float]
+
+
+class CaseResponse(BaseModel):
+    id: str
+    detection_id: str
+    status: CaseStatus
+    created_at: datetime
+    updated_at: datetime
+    origin_category: OriginCategory
+    confidence: float | None
+    change_type: ChangeType | None
+    point: tuple[float, float]
+    permit: CasePermit
+    nearest_asset: NearestAsset | None
+    before_image_id: int
+    after_image_id: int
+    assigned_reviewer_id: str | None
+    recommendation: Recommendation
+
+
+class CasePage(BaseModel):
+    items: list[CaseResponse]
+    total: int
+    limit: int
+    offset: int
+
+
+class DecisionRequest(BaseModel):
+    decision: Literal["choose_action", "confirm_change", "dismiss"]
+    chosen_action: ActionId | None = None
+    notes: str | None = Field(default=None, max_length=2000)
