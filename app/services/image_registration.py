@@ -11,6 +11,7 @@ def prepare_image_registration(
     monitoring_area_id: int,
     provider: str,
     acquired_at: datetime,
+    file_reference: str | None = None,
 ) -> SatelliteImageCreate:
     """
     Read a local GeoTIFF and prepare its registration data.
@@ -30,7 +31,9 @@ def prepare_image_registration(
     return SatelliteImageCreate(
         monitoring_area_id=monitoring_area_id,
         provider=provider,
-        file_reference=Path(file_path).name,
+        # Pass a durable storage key or URI for shared use; the bare file
+        # name is only a local-development fallback and may not be unique.
+        file_reference=file_reference or Path(file_path).name,
         acquired_at=acquired_at,
         crs=metadata["crs"],
         width=metadata["width"],
