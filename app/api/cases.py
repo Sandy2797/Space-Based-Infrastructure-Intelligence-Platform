@@ -11,7 +11,10 @@ from app.db.database import get_db
 from app.db.spatial import from_storage
 from app.models.case import CaseDB, CaseDecisionDB, CaseEventDB
 from app.models.detection import DetectionDB
+from app.models.user import UserDB
 from app.schemas.case import (
+    AssignedReviewer,
+    AssignmentRequest,
     CaseHistory,
     CasePage,
     CasePermit,
@@ -41,12 +44,20 @@ def _as_utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
-def to_case_response(case: CaseDB, detection: DetectionDB) -> CaseResponse:
+def to_case_response(
+    db: Session, case: CaseDB, detection: DetectionDB
+) -> CaseResponse:
     geometry = shape(from_storage(detection.geometry))
     point = (
         geometry
         if geometry.geom_type == "Point"
         else geometry.representative_point()
+    )
+
+    reviewer = (
+        db.get(UserDB, case.assigned_reviewer_id)
+        if case.assigned_reviewer_id
+        else None
     )
 
     return CaseResponse(
@@ -64,6 +75,12 @@ def to_case_response(case: CaseDB, detection: DetectionDB) -> CaseResponse:
         before_image_id=detection.before_image_id,
         after_image_id=detection.after_image_id,
         assigned_reviewer_id=case.assigned_reviewer_id,
+        assigned_reviewer=(
+            AssignedReviewer(id=reviewer.id, name=reviewer.full_name)
+            if reviewer
+            else None
+        ),
+        assignment_status="assigned" if reviewer else "unassigned",
         recommendation=case.recommendation,
     )
 
@@ -75,6 +92,7 @@ def list_cases(
     origin_category: OriginCategory | None = None,
     permit_status: PermitStatus | None = None,
     q: str | None = None,
+    assigned_to: str | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     sort: Literal["priority_desc"] = "priority_desc",
@@ -89,6 +107,16 @@ def list_cases(
         filters.append(DetectionDB.origin_category == origin_category)
     if permit_status:
         filters.append(CaseDB.permit_status == permit_status)
+    if assigned_to == "unassigned":
+        filters.append(CaseDB.assigned_reviewer_id.is_(None))
+    elif assigned_to == "me":
+        # Needs the logged-in user, which does not exist yet.
+        raise HTTPException(
+            status_code=422,
+            detail="assigned_to=me needs login and is not available yet",
+        )
+    elif assigned_to:
+        filters.append(CaseDB.assigned_reviewer_id == assigned_to)
     if q:
         filters.append(CaseDB.id.contains(q.strip().lower(), autoescape=True))
 
@@ -114,7 +142,7 @@ def list_cases(
     ).all()
 
     return CasePage(
-        items=[to_case_response(case, detection) for case, detection in rows],
+        items=[to_case_response(db, case, detection) for case, detection in rows],
         total=total,
         limit=limit,
         offset=offset,
@@ -127,7 +155,9 @@ def get_case(case_id: str, db: Session = Depends(get_db)):
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found")
 
-    return to_case_response(case, db.get(DetectionDB, case.detection_id))
+    return to_case_response(
+        db, case, db.get(DetectionDB, case.detection_id)
+    )
 
 
 @router.post("/{case_id}/decision", response_model=CaseResponse)
@@ -180,7 +210,9 @@ def decide_case(
     case.updated_at = now
     db.commit()
 
-    return to_case_response(case, db.get(DetectionDB, case.detection_id))
+    return to_case_response(
+        db, case, db.get(DetectionDB, case.detection_id)
+    )
 
 
 @router.post("/{case_id}/recompute", response_model=CaseResponse)
@@ -198,7 +230,56 @@ def recompute(case_id: str, db: Session = Depends(get_db)):
     recompute_case(db, case)
     db.commit()
 
-    return to_case_response(case, db.get(DetectionDB, case.detection_id))
+    return to_case_response(
+        db, case, db.get(DetectionDB, case.detection_id)
+    )
+
+
+@router.patch("/{case_id}/assignment", response_model=CaseResponse)
+def assign_reviewer(
+    case_id: str,
+    body: AssignmentRequest,
+    db: Session = Depends(get_db),
+):
+    # Provisional: admin only once login exists.
+    case = db.get(CaseDB, case_id, with_for_update=True)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+
+    if body.reviewer_id is not None:
+        reviewer = db.get(UserDB, body.reviewer_id)
+        if reviewer is None:
+            raise HTTPException(status_code=422, detail="Reviewer not found")
+        if reviewer.role != "reviewer" or reviewer.status != "active":
+            raise HTTPException(
+                status_code=422,
+                detail="Only an active reviewer can be assigned",
+            )
+
+    previous = case.assigned_reviewer_id
+    if previous != body.reviewer_id:
+        now = datetime.now(timezone.utc)
+        db.add(
+            CaseEventDB(
+                id=str(uuid4()),
+                case_id=case.id,
+                occurred_at=now,
+                event_type="assignment_changed",
+                from_status=case.status,
+                to_status=case.status,
+                details={
+                    "previous_reviewer_id": previous,
+                    "new_reviewer_id": body.reviewer_id,
+                },
+            )
+        )
+        case.assigned_reviewer_id = body.reviewer_id
+        case.updated_at = now
+        db.commit()
+
+    return to_case_response(
+        db, case, db.get(DetectionDB, case.detection_id)
+    )
 
 
 @router.get("/{case_id}/history", response_model=CaseHistory)

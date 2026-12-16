@@ -38,6 +38,11 @@ class NearestAsset(BaseModel):
     location: tuple[float, float]
 
 
+class AssignedReviewer(BaseModel):
+    id: str
+    name: str | None
+
+
 class CaseResponse(BaseModel):
     id: str
     detection_id: str
@@ -53,6 +58,8 @@ class CaseResponse(BaseModel):
     before_image_id: int
     after_image_id: int
     assigned_reviewer_id: str | None
+    assigned_reviewer: AssignedReviewer | None
+    assignment_status: Literal["assigned", "unassigned"]
     recommendation: Recommendation
 
 
@@ -65,7 +72,10 @@ class CasePage(BaseModel):
 
 class HistoryEvent(BaseModel):
     type: Literal[
-        "case_created", "decision_recorded", "recommendation_recomputed"
+        "case_created",
+        "decision_recorded",
+        "recommendation_recomputed",
+        "assignment_changed",
     ]
     occurred_at: datetime
     actor_id: str | None
@@ -77,6 +87,11 @@ class HistoryEvent(BaseModel):
 class CaseHistory(BaseModel):
     case_id: str
     events: list[HistoryEvent]
+
+
+class AssignmentRequest(BaseModel):
+    # Null removes the current reviewer.
+    reviewer_id: str | None
 
 
 class DecisionRequest(BaseModel):

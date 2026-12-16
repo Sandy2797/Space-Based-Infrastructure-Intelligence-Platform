@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.models.monitoring_area import MonitoringAreaDB
 from app.models.satellite_image import SatelliteImageDB
+from app.models.user import UserDB
 
 
 def test_detection_with_footprint_creates_case_on_postgis(
@@ -75,6 +76,30 @@ def test_detection_with_footprint_creates_case_on_postgis(
     recomputed = postgres_client.post(f"{url}/recompute")
     assert recomputed.status_code == 200, recomputed.text
 
+    with Session(
+        bind=postgres_connection,
+        join_transaction_mode="create_savepoint",
+    ) as db:
+        reviewer = UserDB(
+            email="postgis-reviewer@example.com",
+            hashed_password="test-hash-not-a-real-password",
+            role="reviewer",
+            status="active",
+        )
+        db.add(reviewer)
+        db.commit()
+        reviewer_id = reviewer.id
+
+    assigned = postgres_client.patch(
+        f"{url}/assignment", json={"reviewer_id": reviewer_id}
+    )
+    assert assigned.status_code == 200, assigned.text
+    assert assigned.json()["assignment_status"] == "assigned"
+    listed = postgres_client.get(
+        "/api/v1/users", params={"role": "reviewer"}
+    ).json()
+    assert reviewer_id in [user["id"] for user in listed]
+
     decision = postgres_client.post(
         f"/api/v1/cases/{case['id']}/decision",
         json={"decision": "dismiss"},
@@ -86,5 +111,6 @@ def test_detection_with_footprint_creates_case_on_postgis(
     assert [e["type"] for e in events] == [
         "case_created",
         "recommendation_recomputed",
+        "assignment_changed",
         "decision_recorded",
     ]

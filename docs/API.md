@@ -172,10 +172,12 @@ A case is created automatically with each new detection, and the NBVE result is 
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/v1/detections/{detection_id}` | Retrieve one detection |
-| GET | `/api/v1/cases` | List cases. Filters: `status`, `band`, `origin_category`, `permit_status`, `q`, `limit`, `offset` |
+| GET | `/api/v1/cases` | List cases. Filters: `status`, `band`, `origin_category`, `permit_status`, `q`, `assigned_to` (`unassigned` or a reviewer ID), `limit`, `offset` |
 | GET | `/api/v1/cases/{case_id}` | Retrieve one case |
 | POST | `/api/v1/cases/{case_id}/decision` | Record `choose_action`, `confirm_change` or `dismiss` |
 | POST | `/api/v1/cases/{case_id}/recompute` | Run the engine again on current data and store the result |
+| PATCH | `/api/v1/cases/{case_id}/assignment` | Body `{"reviewer_id": "..."}` assigns or reassigns, `{"reviewer_id": null}` removes. The target must be an active reviewer, otherwise 422 |
+| GET | `/api/v1/users?role=reviewer` | Active reviewers for the assignment dropdown (id and name only) |
 | GET | `/api/v1/cases/{case_id}/history` | Creation, decisions and recomputations, oldest first |
 
 A decision on a case in a status that does not allow it returns 409.

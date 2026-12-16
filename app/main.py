@@ -4,6 +4,7 @@ from app.api.monitoring_areas import router as monitoring_area_router
 from app.api.detections import router as detection_router
 from app.api.nbve import router as nbve_router
 from app.api.cases import router as cases_router
+from app.api.users import router as users_router
 from app.api.infrastructure_assets import (
     router as infrastructure_assets_router,
 )
@@ -20,6 +21,7 @@ app.include_router(images_router)
 app.include_router(monitoring_area_router)
 app.include_router(nbve_router)
 app.include_router(cases_router)
+app.include_router(users_router)
 
 @app.get("/")
 def home():

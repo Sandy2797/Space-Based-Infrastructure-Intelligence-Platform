@@ -16,7 +16,7 @@ Last updated: 13 December 2026. Describes `feature/backend-case-history`. None o
 
 | Gap | Detail | Needs |
 |---|---|---|
-| Reviewer assignment | The column exists. There is no assignment or reviewer-list endpoint. | Seif's login |
+| Reviewer-only access | Assignment and the reviewer list exist, but nothing limits reviewers to their own cases, and the assignment and user-list routes are open to anyone. `assigned_to=me` is refused. | Seif's login |
 | Saved audit events | Nothing is written. Event names differ between the audit contract and `security/audit/events.py`. | Mohamed, Seif |
 | Feedback fields | Not connected to the backend. | Mohamed |
 | Permit records | No permit data, so permit status is never `matched`, `mismatch` or `no_record`. | Sandy, team rules |
