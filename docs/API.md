@@ -175,8 +175,12 @@ A case is created automatically with each new detection, and the NBVE result is 
 | GET | `/api/v1/cases` | List cases. Filters: `status`, `band`, `origin_category`, `permit_status`, `q`, `limit`, `offset` |
 | GET | `/api/v1/cases/{case_id}` | Retrieve one case |
 | POST | `/api/v1/cases/{case_id}/decision` | Record `choose_action`, `confirm_change` or `dismiss` |
+| POST | `/api/v1/cases/{case_id}/recompute` | Run the engine again on current data and store the result |
+| GET | `/api/v1/cases/{case_id}/history` | Creation, decisions and recomputations, oldest first |
 
 A decision on a case in a status that does not allow it returns 409.
+
+Recompute returns 409 for confirmed, dismissed and closed cases. It keeps the review status unless the case gains or loses the information needed for a ranking, and the previous recommendation is kept in the history.
 
 Provisional until agreed with the team:
 
@@ -213,5 +217,5 @@ FastAPI/Pydantic request validation errors also return 422.
 
 - Update and delete endpoints are not implemented.
 - Image metadata registration is separate from raster upload and production object storage.
-- Authentication/authorization, permit records, NBVE verification cases, dashboard integration, feedback, and audit integration depend on the relevant team contracts.
-- Pagination is not currently implemented on collection endpoints.
+- See `docs/KNOWN_ISSUES.md` for the full list of gaps and open decisions.
+- Only the case list is documented as paginated.

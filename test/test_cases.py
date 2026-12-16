@@ -183,3 +183,72 @@ def test_detection_footprint_and_forecast_are_stored(monitoring_area):
     assert body["forecast"] == forecast
     flags = only_case()["recommendation"]["flags"]
     assert "No forecast context" not in flags
+
+
+def history(case_id):
+    response = client.get(f"/api/v1/cases/{case_id}/history")
+    assert response.status_code == 200, response.text
+    return response.json()["events"]
+
+
+def test_recompute_uses_new_asset_and_keeps_old_ranking(monitoring_area):
+    create_detection(monitoring_area)
+    before = only_case()
+    client.post(
+        "/api/v1/infrastructure-assets",
+        json={
+            "monitoring_area_id": monitoring_area,
+            "asset_name": "Substation",
+            "asset_type": "substation",
+            "criticality": 5,
+            "location": {"type": "Point", "coordinates": [31.05, 30.0502]},
+        },
+    )
+
+    response = client.post(f"/api/v1/cases/{before['id']}/recompute")
+    assert response.status_code == 200, response.text
+    after = response.json()
+    assert after["nearest_asset"]["name"] == "Substation"
+    assert after["recommendation"]["factors"]["I"] == 1.0
+
+    events = history(before["id"])
+    assert [e["type"] for e in events] == [
+        "case_created",
+        "recommendation_recomputed",
+    ]
+    details = events[1]["details"]
+    assert details["previous_recommendation"] == before["recommendation"]
+    assert details["recommendation"] == after["recommendation"]
+
+
+def test_recompute_keeps_review_progress_and_history_order(monitoring_area):
+    create_detection(monitoring_area)
+    case = only_case()
+    action = case["recommendation"]["ranked_actions"][0]["action"]
+    decide(case["id"], decision="choose_action", chosen_action=action)
+
+    response = client.post(f"/api/v1/cases/{case['id']}/recompute")
+    assert response.json()["status"] == "awaiting_verification"
+    decide(case["id"], decision="dismiss", notes="Not a change")
+
+    events = history(case["id"])
+    assert [e["type"] for e in events] == [
+        "case_created",
+        "decision_recorded",
+        "recommendation_recomputed",
+        "decision_recorded",
+    ]
+    assert events[0]["to_status"] == "ready_for_review"
+    assert events[-1]["details"]["notes"] == "Not a change"
+
+
+def test_recompute_is_refused_for_final_and_unknown_cases(monitoring_area):
+    create_detection(monitoring_area)
+    case = only_case()
+    decide(case["id"], decision="dismiss")
+
+    url = f"/api/v1/cases/{case['id']}/recompute"
+    assert client.post(url).status_code == 409
+    assert len(history(case["id"])) == 2
+    assert client.post("/api/v1/cases/nope/recompute").status_code == 404
+    assert client.get("/api/v1/cases/nope/history").status_code == 404

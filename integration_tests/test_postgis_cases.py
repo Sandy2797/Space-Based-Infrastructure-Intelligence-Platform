@@ -71,9 +71,20 @@ def test_detection_with_footprint_creates_case_on_postgis(
     case = next(
         c for c in page["items"] if c["detection_id"] == detection_id
     )
+    url = f"/api/v1/cases/{case['id']}"
+    recomputed = postgres_client.post(f"{url}/recompute")
+    assert recomputed.status_code == 200, recomputed.text
+
     decision = postgres_client.post(
         f"/api/v1/cases/{case['id']}/decision",
         json={"decision": "dismiss"},
     )
     assert decision.status_code == 200, decision.text
     assert decision.json()["status"] == "dismissed"
+
+    events = postgres_client.get(f"{url}/history").json()["events"]
+    assert [e["type"] for e in events] == [
+        "case_created",
+        "recommendation_recomputed",
+        "decision_recorded",
+    ]

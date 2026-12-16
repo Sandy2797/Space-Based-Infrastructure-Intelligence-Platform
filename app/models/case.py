@@ -92,3 +92,32 @@ class CaseDecisionDB(Base):
     from_status: Mapped[str] = mapped_column(String(30), nullable=False)
     to_status: Mapped[str] = mapped_column(String(30), nullable=False)
     recommendation_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
+class CaseEventDB(Base):
+    """History that is not a decision. Decisions live in case_decisions."""
+
+    __tablename__ = "case_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("cases.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    # Stays null until authentication is integrated.
+    actor_id: Mapped[str | None] = mapped_column(
+        ForeignKey(
+            "users.id",
+            name="fk_case_events_actor_id_users",
+            ondelete="RESTRICT",
+        ),
+        nullable=True,
+    )
+    from_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    to_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    details: Mapped[dict] = mapped_column(JSON, nullable=False)

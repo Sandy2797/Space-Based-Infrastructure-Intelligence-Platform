@@ -63,6 +63,22 @@ class CasePage(BaseModel):
     offset: int
 
 
+class HistoryEvent(BaseModel):
+    type: Literal[
+        "case_created", "decision_recorded", "recommendation_recomputed"
+    ]
+    occurred_at: datetime
+    actor_id: str | None
+    from_status: CaseStatus | None
+    to_status: CaseStatus
+    details: dict
+
+
+class CaseHistory(BaseModel):
+    case_id: str
+    events: list[HistoryEvent]
+
+
 class DecisionRequest(BaseModel):
     decision: Literal["choose_action", "confirm_change", "dismiss"]
     chosen_action: ActionId | None = None

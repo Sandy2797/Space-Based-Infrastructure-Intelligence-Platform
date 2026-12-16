@@ -9,15 +9,18 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.db.spatial import from_storage
-from app.models.case import CaseDB, CaseDecisionDB
+from app.models.case import CaseDB, CaseDecisionDB, CaseEventDB
 from app.models.detection import DetectionDB
 from app.schemas.case import (
+    CaseHistory,
     CasePage,
     CasePermit,
     CaseResponse,
     CaseStatus,
     DecisionRequest,
+    HistoryEvent,
 )
+from app.services.case_service import recompute_case
 from app.schemas.nbve import Band, OriginCategory, PermitStatus
 
 # Provisional: no login or role checks until the authentication work is
@@ -25,6 +28,7 @@ from app.schemas.nbve import Band, OriginCategory, PermitStatus
 router = APIRouter(prefix="/api/v1/cases", tags=["Cases"])
 
 DECIDABLE = ("ready_for_review", "in_review", "awaiting_verification")
+FINAL = ("confirmed_change", "dismissed", "closed")
 NEXT_STATUS = {
     "choose_action": "awaiting_verification",
     "confirm_change": "confirmed_change",
@@ -177,3 +181,73 @@ def decide_case(
     db.commit()
 
     return to_case_response(case, db.get(DetectionDB, case.detection_id))
+
+
+@router.post("/{case_id}/recompute", response_model=CaseResponse)
+def recompute(case_id: str, db: Session = Depends(get_db)):
+    case = db.get(CaseDB, case_id, with_for_update=True)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+
+    if case.status in FINAL:
+        raise HTTPException(
+            status_code=409,
+            detail=f"A case with status '{case.status}' cannot be recomputed",
+        )
+
+    recompute_case(db, case)
+    db.commit()
+
+    return to_case_response(case, db.get(DetectionDB, case.detection_id))
+
+
+@router.get("/{case_id}/history", response_model=CaseHistory)
+def get_case_history(case_id: str, db: Session = Depends(get_db)):
+    case = db.get(CaseDB, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+
+    events = [
+        HistoryEvent(
+            type="decision_recorded",
+            occurred_at=_as_utc(item.decided_at),
+            actor_id=item.reviewer_id,
+            from_status=item.from_status,
+            to_status=item.to_status,
+            details={
+                "decision": item.decision,
+                "chosen_action": item.chosen_action,
+                "notes": item.notes,
+                "recommendation": item.recommendation_snapshot,
+            },
+        )
+        for item in db.scalars(
+            select(CaseDecisionDB).where(CaseDecisionDB.case_id == case.id)
+        )
+    ]
+    events += [
+        HistoryEvent(
+            type=item.event_type,
+            occurred_at=_as_utc(item.occurred_at),
+            actor_id=item.actor_id,
+            from_status=item.from_status,
+            to_status=item.to_status,
+            details=item.details,
+        )
+        for item in db.scalars(
+            select(CaseEventDB).where(CaseEventDB.case_id == case.id)
+        )
+    ]
+    events.sort(key=lambda event: event.occurred_at)
+
+    created = HistoryEvent(
+        type="case_created",
+        occurred_at=_as_utc(case.created_at),
+        actor_id=None,
+        from_status=None,
+        # The first later change shows what the status was at creation.
+        to_status=events[0].from_status if events else case.status,
+        details={},
+    )
+
+    return CaseHistory(case_id=case.id, events=[created, *events])

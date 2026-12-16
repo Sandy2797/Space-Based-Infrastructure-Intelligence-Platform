@@ -1,5 +1,6 @@
 """Builds NBVE inputs from stored data and creates verification cases."""
 
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from pyproj import CRS, Transformer
@@ -9,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.spatial import from_storage
-from app.models.case import CaseDB
+from app.models.case import CaseDB, CaseEventDB
 from app.models.detection import DetectionDB
 from app.models.infrastructure_asset import InfrastructureAssetDB
 from app.models.satellite_image import SatelliteImageDB
@@ -131,21 +132,60 @@ def _asset_snapshot(
     }
 
 
-def create_case(db: Session, detection: DetectionDB) -> CaseDB:
-    """Add the case for a detection. The caller commits."""
+def _case_values(db: Session, detection: DetectionDB) -> dict:
+    """The stored fields that come from running the engine."""
     asset, distance_m = find_priority_asset(db, detection)
     result = recommend(detection, asset, distance_m)
     ready = result.status == "ready_for_review"
 
+    return {
+        "status": result.status,
+        "recommendation": result.model_dump(mode="json"),
+        "priority_score": result.priority.score if ready else None,
+        "band": result.priority.band if ready else None,
+        "permit_status": _permit_status(detection, result),
+        "nearest_asset": _asset_snapshot(asset, distance_m),
+    }
+
+
+def create_case(db: Session, detection: DetectionDB) -> CaseDB:
+    """Add the case for a detection. The caller commits."""
     case = CaseDB(
         id=str(uuid4()),
         detection_id=detection.id,
-        status=result.status,
-        recommendation=result.model_dump(mode="json"),
-        priority_score=result.priority.score if ready else None,
-        band=result.priority.band if ready else None,
-        permit_status=_permit_status(detection, result),
-        nearest_asset=_asset_snapshot(asset, distance_m),
+        **_case_values(db, detection),
     )
     db.add(case)
     return case
+
+
+def recompute_case(db: Session, case: CaseDB) -> None:
+    """Run the engine again on current data and record it. The caller commits."""
+    values = _case_values(db, db.get(DetectionDB, case.detection_id))
+    new_status = values.pop("status")
+
+    # A recompute must not undo review progress. The status changes only when
+    # the case gains or loses the information needed for a ranking.
+    old_status = case.status
+    waiting = old_status in ("new", "needs_more_information")
+    if new_status == "needs_more_information" or waiting:
+        case.status = new_status
+
+    now = datetime.now(timezone.utc)
+    db.add(
+        CaseEventDB(
+            id=str(uuid4()),
+            case_id=case.id,
+            occurred_at=now,
+            event_type="recommendation_recomputed",
+            from_status=old_status,
+            to_status=case.status,
+            details={
+                "previous_recommendation": case.recommendation,
+                "recommendation": values["recommendation"],
+            },
+        )
+    )
+    for name, value in values.items():
+        setattr(case, name, value)
+    case.updated_at = now
