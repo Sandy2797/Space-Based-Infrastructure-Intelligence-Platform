@@ -25,13 +25,19 @@ def test_user_defaults_and_normalised_email(isolated_database):
 
         assert len(user.id) == 36
         assert user.email == "reviewer@example.com"
-        assert user.is_active is True
+        assert user.status == "inactive"
+        assert user.can_authenticate is False
         assert user.created_at is not None
 
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"role": "manager"}, {"role": None}, {"hashed_password": None}],
+    [
+        {"role": "manager"},
+        {"role": None},
+        {"hashed_password": None},
+        {"status": "deleted"},
+    ],
 )
 def test_invalid_user_is_rejected(isolated_database, overrides):
     with Session(isolated_database) as db:
@@ -63,3 +69,18 @@ def test_case_cannot_be_assigned_to_an_unknown_user(isolated_database):
         )
         with pytest.raises(IntegrityError):
             db.commit()
+
+
+@pytest.mark.parametrize(
+    "status, allowed",
+    [("active", True), ("inactive", False), ("suspended", False)],
+)
+def test_only_active_accounts_can_authenticate(
+    isolated_database, status, allowed
+):
+    with Session(isolated_database) as db:
+        user = make_user(status=status)
+        db.add(user)
+        db.commit()
+
+        assert user.can_authenticate is allowed

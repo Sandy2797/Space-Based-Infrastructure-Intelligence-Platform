@@ -16,6 +16,18 @@ def test_user_tables_and_constraints_on_postgres(postgres_connection):
     ) as db:
         db.add(
             UserDB(
+                email="bad-status@example.com",
+                hashed_password="test-hash-not-a-real-password",
+                role="reviewer",
+                status="deleted",
+            )
+        )
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
+
+        db.add(
+            UserDB(
                 email="bad-role@example.com",
                 hashed_password="test-hash-not-a-real-password",
                 role="manager",

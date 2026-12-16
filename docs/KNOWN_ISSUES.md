@@ -26,7 +26,7 @@ Last updated: 13 December 2026. Describes `feature/backend-case-history`. None o
 
 ## Limitations to know about
 
-- Account status is a true/false `is_active`. A three-value status is waiting for Seif's confirmation.
+- Accounts have a `status` (active, inactive, suspended). New accounts are inactive and only active accounts may authenticate. Nothing creates or activates accounts yet.
 - Decisions and recomputations are stored without a user until login exists.
 - `GET /detections/{id}/recommendation` calculates a fresh result and can differ from the one stored on the case.
 - The nearest asset shown is the highest-impact asset within 1000 m, not always the closest.
