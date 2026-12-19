@@ -1,9 +1,18 @@
+import secrets
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sqlalchemy.orm import Session
+
 from app.api.cases import router as cases_router
 from app.cors import configure_dashboard_cors, dashboard_origins
+from app.db.database import get_db
+from app.main import app
+from app.models.user import UserDB
+from security.authentication.token import create_access_token
+
 
 UI = "https://dashboard.example.org"
 LOCAL = "http://localhost:5173"
@@ -88,3 +97,28 @@ def test_dashboard_can_read_authentication_error(monkeypatch):
     assert response.headers[ALLOW] == UI
     assert "access-control-allow-credentials" not in response.headers
     assert ALLOW not in client.get("/api/v1/cases").headers
+
+
+def test_allowed_dashboard_can_read_protected_cases(monkeypatch, isolated_database):
+    secret = secrets.token_urlsafe(48)
+    monkeypatch.setenv("SECURITY_JWT_SECRET", secret)
+    with Session(isolated_database) as db:
+        user = UserDB(
+            email="dashboard@example.com", hashed_password="unused",
+            role="analyst", status="active",
+        )
+        db.add(user)
+        db.commit()
+        token = create_access_token(user.id, secret)
+
+    client = api(monkeypatch, UI)
+    # Share only the isolated database fixture. Authentication runs as usual.
+    client.app.dependency_overrides[get_db] = app.dependency_overrides[get_db]
+    response = client.get(
+        "/api/v1/cases",
+        headers={"Origin": UI, "Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+    assert response.headers[ALLOW] == UI
+    assert "access-control-allow-credentials" not in response.headers
