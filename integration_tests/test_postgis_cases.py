@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime, timezone
 
 from geoalchemy2.shape import from_shape
@@ -7,12 +8,16 @@ from sqlalchemy.orm import Session
 from app.models.monitoring_area import MonitoringAreaDB
 from app.models.satellite_image import SatelliteImageDB
 from app.models.user import UserDB
+from security.authentication.token import create_access_token
 
 
 def test_detection_with_footprint_creates_case_on_postgis(
     postgres_client,
     postgres_connection,
+    monkeypatch,
 ):
+    secret = secrets.token_urlsafe(48)
+    monkeypatch.setenv("SECURITY_JWT_SECRET", secret)
     area = Polygon([(31.0, 30.0), (31.1, 30.0), (31.1, 30.1), (31.0, 30.1)])
 
     with Session(
@@ -39,9 +44,19 @@ def test_detection_with_footprint_creates_case_on_postgis(
             )
             for day in (1, 2)
         ]
+        admin = UserDB(
+            email=f"admin-{record.id}@example.com", hashed_password="unused",
+            role="admin", status="active",
+        )
+        db.add(admin)
         db.add_all(images)
         db.commit()
         before_id, after_id = [image.id for image in images]
+        admin_id = admin.id
+
+    postgres_client.headers["Authorization"] = "Bearer " + create_access_token(
+        admin_id, secret
+    )
 
     response = postgres_client.post(
         "/api/v1/detections",
@@ -100,6 +115,9 @@ def test_detection_with_footprint_creates_case_on_postgis(
     ).json()
     assert reviewer_id in [user["id"] for user in listed]
 
+    postgres_client.headers["Authorization"] = "Bearer " + create_access_token(
+        reviewer_id, secret
+    )
     decision = postgres_client.post(
         f"/api/v1/cases/{case['id']}/decision",
         json={"decision": "dismiss"},
@@ -108,6 +126,7 @@ def test_detection_with_footprint_creates_case_on_postgis(
     assert decision.json()["status"] == "dismissed"
 
     events = postgres_client.get(f"{url}/history").json()["events"]
+    assert [e["actor_id"] for e in events] == [None, admin_id, admin_id, reviewer_id]
     assert [e["type"] for e in events] == [
         "case_created",
         "recommendation_recomputed",

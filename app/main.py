@@ -1,3 +1,4 @@
+from app.api.auth import router as auth_router
 from app.api.images import router as images_router
 from fastapi import FastAPI
 from app.api.monitoring_areas import router as monitoring_area_router
@@ -15,6 +16,7 @@ app = FastAPI(
     version="0.1.0",
 )
 
+app.include_router(auth_router)
 app.include_router(infrastructure_assets_router)
 app.include_router(detection_router)
 app.include_router(images_router)
