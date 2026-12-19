@@ -63,6 +63,8 @@ Create request:
 
 Supported geometry types: Point, MultiPoint, LineString, MultiLineString, Polygon, and MultiPolygon. Geometry is validated, transformed to EPSG:4326, and must be completely covered by the selected monitoring area. The request CRS is used for transformation; the current asset model stores the normalized geometry, not a separate original-source-CRS field.
 
+`criticality` is required when creating an asset: an integer from 1 to 5, where 5 is the most critical.
+
 The `bbox` query format is `west,south,east,north` in EPSG:4326. Bounds must be finite and geographically valid.
 
 ## 4. Satellite images
@@ -142,6 +144,26 @@ Nearby query:
 `GET /api/v1/detections/near-asset/1?radius_m=500`
 
 The radius must be greater than zero and at most 100,000 metres. PostgreSQL uses PostGIS geography distance; SQLite tests use a local metric projection. Results are restricted to the asset's monitoring area.
+
+### Detection recommendation
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/{detection_id}/recommendation` | Evaluate a stored detection and return its NBVE recommendation. |
+
+Example:
+
+`GET /api/v1/detections/{detection_id}/recommendation`
+
+The detection must exist. The endpoint builds the NBVE input from the stored confidence, origin category, `quality_level`, `change_type`, and area. It also selects the asset in the same monitoring area with the highest impact (criticality weighted by distance, with the closer asset winning a tie) and supplies its criticality and distance. If no assets are registered, the recommendation explicitly flags that condition. The separate `evidence_quality` and `quality_flags` metadata are persisted and returned, but are not automatically converted into `quality_level`; that field remains `unknown` until the evidence-quality criteria are validated. An unknown detection ID returns 404.
+
+### Stateless NBVE evaluation
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/nbve/evaluate` | Evaluate NBVE inputs supplied in the request body. |
+
+This endpoint evaluates the supplied inputs directly; it does not require a stored detection ID. See the NBVE schema and examples in the integration handover documentation.
 
 ## 6. Responses and errors
 

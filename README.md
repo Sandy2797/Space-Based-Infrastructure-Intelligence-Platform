@@ -81,16 +81,51 @@ Open:
 python -m pytest -q
 ```
 
-The reported local baseline before this update was 67 passing tests. Run the suite again after pulling changes and report the actual result from your machine.
+The command above runs the SQLite tests in `test/`.
+
+PostGIS integration tests need a migrated database named `space_infra_test`:
+
+```powershell
+$env:DB_NAME = "space_infra_test"
+python -m alembic upgrade head
+python -m pytest integration_tests -q
+Remove-Item Env:DB_NAME
+```
+
+This is the result from the development environment at the time of this update.
+Run the suite locally after pulling changes and report the result from your machine.
 
 ## Current APIs
 
-- `/api/v1/monitoring-areas`
-- `/api/v1/infrastructure-assets`
-- `/api/v1/images`
-- `/api/v1/detections`
+General:
+- `GET /`
+- `GET /health`
 
-See [API reference](docs/API.md) for payloads, validation, filters and limitations. See [Detection integration contract](docs/contracts/detection-v1.md) for the current backend schema snapshot.
+Monitoring areas (`/api/v1/monitoring-areas`):
+- `POST /` — Create a monitoring area.
+- `GET /` — List monitoring areas.
+- `GET /{area_id}` — Retrieve one monitoring area.
+
+Infrastructure assets (`/api/v1/infrastructure-assets`):
+- `POST /` — Register an infrastructure asset.
+- `GET /` — List assets, with supported filters.
+- `GET /{asset_id}` — Retrieve one asset.
+
+Satellite images (`/api/v1/images`):
+- `POST /` — Register satellite-image metadata and a file reference.
+- `GET /` — List registered images.
+- `GET /{image_id}` — Retrieve one image.
+
+Detections (`/api/v1/detections`):
+- `POST /` — Validate and persist a detection.
+- `GET /` — List detections with supported filters.
+- `GET /near-asset/{asset_id}` — Find detections within a radius of an asset.
+- `GET /{detection_id}/recommendation` — Generate an NBVE recommendation from the stored confidence, origin category, quality level, change type, area and the highest-impact asset. It is calculated on request and not stored.
+
+NBVE:
+- `POST /api/v1/nbve/evaluate` — Evaluate supplied NBVE inputs without creating or retrieving a detection.
+
+See [API reference](docs/API.md) for request examples, validation rules, filters and limitations. See [Detection integration contract](docs/contracts/detection-v1.md) for the current backend detection-schema snapshot.
 
 ## GIS conventions
 

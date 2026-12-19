@@ -43,11 +43,12 @@ def sample_asset(monitoring_area_id, location=None):
         }
 
     return {
-        "monitoring_area_id": monitoring_area_id,
-        "asset_name": "Test Building",
-        "asset_type": "building",
-        "location": location,
-    }
+    "monitoring_area_id": monitoring_area_id,
+    "asset_name": "Test Building",
+    "asset_type": "building",
+    "criticality": 3,
+    "location": location,
+}
 
 
 def test_create_infrastructure_asset():
@@ -350,3 +351,64 @@ def test_create_infrastructure_asset_transforms_epsg3857():
 
     assert abs(longitude - 31.05) < 0.00001
     assert abs(latitude - 30.05) < 0.00001
+
+def test_create_asset_returns_criticality():
+    area_id = create_monitoring_area()
+
+    data = sample_asset(area_id)
+    data["criticality"] = 5
+
+    response = client.post(
+        "/api/v1/infrastructure-assets",
+        json=data,
+    )
+
+    assert response.status_code == 201
+    assert response.json()["criticality"] == 5
+
+
+def test_reject_asset_without_criticality():
+    area_id = create_monitoring_area()
+
+    data = sample_asset(area_id)
+    data.pop("criticality")
+
+    response = client.post(
+        "/api/v1/infrastructure-assets",
+        json=data,
+    )
+
+    assert response.status_code == 422
+
+
+def test_reject_asset_with_invalid_criticality():
+    area_id = create_monitoring_area()
+
+    for invalid_value in (0, 6):
+        data = sample_asset(area_id)
+        data["criticality"] = invalid_value
+
+        response = client.post(
+            "/api/v1/infrastructure-assets",
+            json=data,
+        )
+
+        assert response.status_code == 422
+
+
+def test_asset_response_includes_criticality():
+    area_id = create_monitoring_area()
+
+    create_response = client.post(
+        "/api/v1/infrastructure-assets",
+        json=sample_asset(area_id),
+    )
+
+    asset_id = create_response.json()["id"]
+
+    response = client.get(
+        f"/api/v1/infrastructure-assets/{asset_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["criticality"] == 3    

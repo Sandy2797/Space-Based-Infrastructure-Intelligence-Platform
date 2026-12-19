@@ -16,6 +16,8 @@ from app.models.monitoring_area import MonitoringAreaDB
 from app.models.detection import DetectionDB
 from app.models.infrastructure_asset import InfrastructureAssetDB
 from app.models.satellite_image import SatelliteImageDB
+from app.schemas.nbve import NbveInput, Recommendation
+from app.services.nbve import evaluate, get_default_config
 from app.schemas.detection import (
     DetectionCreate,
     DetectionResponse,
@@ -197,6 +199,112 @@ def create_detection(
 
     return to_detection_response(record)
 
+
+def get_nearest_asset_context(
+    db: Session,
+    detection: DetectionDB,
+) -> tuple[int | None, float | None, str]:
+    before_image = db.get(
+        SatelliteImageDB,
+        detection.before_image_id,
+    )
+
+    if before_image is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Detection's monitoring area could not be found",
+        )
+
+    assets = db.scalars(
+        select(InfrastructureAssetDB).where(
+            InfrastructureAssetDB.monitoring_area_id
+            == before_image.monitoring_area_id
+        )
+    ).all()
+
+    if not assets:
+        return None, None, "no_assets"
+
+    detection_geometry = shape(
+        from_storage(detection.geometry)
+    )
+
+    center = detection_geometry.centroid
+
+    local_crs = CRS.from_proj4(
+        f"+proj=aeqd +lat_0={center.y} "
+        f"+lon_0={center.x} +datum=WGS84 +units=m +no_defs"
+    )
+
+    transformer = Transformer.from_crs(
+        "EPSG:4326",
+        local_crs,
+        always_xy=True,
+    )
+
+    project = transformer.transform
+
+    projected_detection = transform_shape(
+        detection_geometry,
+        project,
+        interleaved=False,
+    )
+
+    cfg = get_default_config()
+    candidates = []
+
+    for asset in assets:
+        projected_asset = transform_shape(
+            shape(from_storage(asset.location)),
+            project,
+            interleaved=False,
+        )
+        distance = float(projected_detection.distance(projected_asset))
+        proximity = max(
+            0.0,
+            min(1.0, (cfg.far_m - distance) / (cfg.far_m - cfg.near_m)),
+        )
+        impact = (asset.criticality or 0) / 5 * proximity
+
+        # Highest impact wins; the closer asset breaks a tie.
+        candidates.append((impact, -distance, asset.criticality))
+
+    _, negative_distance, criticality = max(candidates, key=lambda c: c[:2])
+
+    return criticality, -negative_distance, "available"
+
+@router.get(
+    "/{detection_id}/recommendation",
+    response_model=Recommendation,
+)
+def get_detection_recommendation(
+    detection_id: str,
+    db: Session = Depends(get_db),
+):
+    detection = db.get(DetectionDB, detection_id)
+
+    if detection is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Detection not found",
+        )
+
+    asset_criticality, asset_distance_m, asset_status = (
+        get_nearest_asset_context(db, detection)
+    )
+
+    nbve_input = NbveInput(
+        confidence=detection.confidence,
+        origin_category=detection.origin_category,
+        quality_level=detection.quality_level,
+        change_type=detection.change_type,
+        area_m2=detection.area_m2,
+        asset_criticality=asset_criticality,
+        asset_distance_m=asset_distance_m,
+        asset_context_status=asset_status,
+    )
+
+    return evaluate(nbve_input)
 
 @router.get(
     "",

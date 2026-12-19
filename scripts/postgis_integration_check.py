@@ -86,6 +86,7 @@ def main():
                 "monitoring_area_id": area_id,
                 "asset_name": f"Integration Building {marker}",
                 "asset_type": "building",
+                "criticality": 3,
                 "location": {
                     "type": "Point",
                     "coordinates": [31.05, 30.05],

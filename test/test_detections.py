@@ -647,6 +647,7 @@ def create_asset_for_nearby_test(monitoring_area_id):
             "monitoring_area_id": monitoring_area_id,
             "asset_name": "Nearby Test Building",
             "asset_type": "building",
+            "criticality": 3,
             "location": {
                 "type": "Point",
                 "coordinates": [31.05, 30.05],
