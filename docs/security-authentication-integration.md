@@ -2,14 +2,14 @@
 
 ## Branch and ownership
 
-This implementation is based on `feature/backend-assignment` and is delivered on `feature/seif-authentication`. Shared ORM models and Alembic migrations are unchanged. Backend route protection and inclusion of the auth router remain with the backend owner.
+This implementation is based on `feature/backend-assignment` and is delivered on `feature/seif-authentication`. Shared ORM models and Alembic migrations are unchanged. The backend integration registers the auth router and protects the case and reviewer-list routes.
 
 ## Endpoints
 
 - `POST /api/v1/auth/login`: accepts `email` and `password`; returns a 15-minute bearer access token and safe user summary.
 - `GET /api/v1/auth/me`: returns the currently authenticated user's safe summary.
 
-The router is exported as `app.api.auth.router`. Include it in the FastAPI application with `app.include_router(auth_router)`.
+The router is exported as `app.api.auth.router`. The FastAPI application registers it with `app.include_router(auth_router)`.
 
 ## Dependencies for backend routes
 
@@ -48,6 +48,17 @@ Set `SECURITY_JWT_SECRET` to a random secret containing at least 32 UTF-8 bytes.
 
 Install the pinned `argon2-cffi` and `PyJWT` entries in `requirements.txt`.
 
-## Integration ownership
+## Case access
 
-The backend owner should include the auth router, apply `Depends(get_current_user)`/role dependencies to existing endpoints, populate `CaseDecisionDB.reviewer_id` and `CaseEventDB.actor_id` from the authenticated user, and wire the persistent audit adapter once its function signature is confirmed. No shared model or migration change is required by this security branch.
+| Action | Admin | Analyst | Reviewer |
+| --- | --- | --- | --- |
+| List and view cases | All | All | Assigned only |
+| Recompute | Yes | Yes | No |
+| View history and record decisions | Yes | No | Assigned only |
+| Change assignment or list reviewers | Yes | No | No |
+
+Missing authentication returns 401. Reviewers receive 404 for a case outside their assignment. A forbidden action on a visible case returns 403. The list applies reviewer scope before counting and pagination. The filter `assigned_to=me` resolves to the authenticated user ID for every role.
+
+The authenticated account supplies the decision reviewer ID and the actor ID for recomputations and assignment changes. The assignment body specifies the target reviewer only. Historical null IDs remain valid. Each changed assignment records `assignment_changed` in case history and emits `case.assignment_changed` through the logger after commit. Repeating the same assignment emits neither event. Persistent audit storage is pending.
+
+Run the default suite with `python -m pytest -q`. The login tests generate their own temporary settings. For the live API configure the signing secret before starting the server. Run PostGIS integration tests separately on the dedicated test database.

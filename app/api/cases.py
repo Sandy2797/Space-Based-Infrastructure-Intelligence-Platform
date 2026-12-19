@@ -26,8 +26,13 @@ from app.schemas.case import (
 from app.services.case_service import recompute_case
 from app.schemas.nbve import Band, OriginCategory, PermitStatus
 
-# Provisional: no login or role checks until the authentication work is
-# integrated.
+from security.audit.events import (
+    AuditEvent, AuditEventType, AuditOutcome, emit_audit_event,
+)
+from security.authorization.case_access import CaseAction, can_perform_case_action
+from security.authorization.rbac import Role
+from security.dependencies import get_current_user
+
 router = APIRouter(prefix="/api/v1/cases", tags=["Cases"])
 
 DECIDABLE = ("ready_for_review", "in_review", "awaiting_verification")
@@ -37,6 +42,24 @@ NEXT_STATUS = {
     "confirm_change": "confirmed_change",
     "dismiss": "dismissed",
 }
+
+
+def _case_for_action(
+    db: Session, user: UserDB, case_id: str, action: CaseAction, *, lock: bool = False
+) -> CaseDB:
+    query = select(CaseDB).where(CaseDB.id == case_id)
+    if user.role == Role.REVIEWER:
+        query = query.where(CaseDB.assigned_reviewer_id == user.id)
+    if lock:
+        query = query.with_for_update()
+    case = db.scalar(query)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    if not can_perform_case_action(
+        user.role, action, is_assigned=case.assigned_reviewer_id == user.id
+    ):
+        raise HTTPException(status_code=403, detail="Insufficient permissions.")
+    return case
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -97,8 +120,14 @@ def list_cases(
     offset: int = Query(default=0, ge=0),
     sort: Literal["priority_desc"] = "priority_desc",
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
     filters = []
+    # Apply scope to both the count and the page, before optional filters.
+    if user.role == Role.REVIEWER:
+        filters.append(CaseDB.assigned_reviewer_id == user.id)
+    if assigned_to == "me":
+        assigned_to = user.id
     if status:
         filters.append(CaseDB.status == status)
     if band:
@@ -109,12 +138,6 @@ def list_cases(
         filters.append(CaseDB.permit_status == permit_status)
     if assigned_to == "unassigned":
         filters.append(CaseDB.assigned_reviewer_id.is_(None))
-    elif assigned_to == "me":
-        # Needs the logged-in user, which does not exist yet.
-        raise HTTPException(
-            status_code=422,
-            detail="assigned_to=me needs login and is not available yet",
-        )
     elif assigned_to:
         filters.append(CaseDB.assigned_reviewer_id == assigned_to)
     if q:
@@ -150,10 +173,12 @@ def list_cases(
 
 
 @router.get("/{case_id}", response_model=CaseResponse)
-def get_case(case_id: str, db: Session = Depends(get_db)):
-    case = db.get(CaseDB, case_id)
-    if case is None:
-        raise HTTPException(status_code=404, detail="Case not found")
+def get_case(
+    case_id: str,
+    db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
+):
+    case = _case_for_action(db, user, case_id, CaseAction.VIEW_CASE)
 
     return to_case_response(
         db, case, db.get(DetectionDB, case.detection_id)
@@ -165,11 +190,9 @@ def decide_case(
     case_id: str,
     body: DecisionRequest,
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
-    # Lock the row so two decisions cannot both pass the status check.
-    case = db.get(CaseDB, case_id, with_for_update=True)
-    if case is None:
-        raise HTTPException(status_code=404, detail="Case not found")
+    case = _case_for_action(db, user, case_id, CaseAction.SUBMIT_DECISION, lock=True)
 
     if case.status not in DECIDABLE:
         raise HTTPException(
@@ -197,6 +220,7 @@ def decide_case(
         CaseDecisionDB(
             id=str(uuid4()),
             case_id=case.id,
+            reviewer_id=user.id,
             decided_at=now,
             decision=body.decision,
             chosen_action=chosen_action,
@@ -216,10 +240,12 @@ def decide_case(
 
 
 @router.post("/{case_id}/recompute", response_model=CaseResponse)
-def recompute(case_id: str, db: Session = Depends(get_db)):
-    case = db.get(CaseDB, case_id, with_for_update=True)
-    if case is None:
-        raise HTTPException(status_code=404, detail="Case not found")
+def recompute(
+    case_id: str,
+    db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
+):
+    case = _case_for_action(db, user, case_id, CaseAction.RECOMPUTE_CASE, lock=True)
 
     if case.status in FINAL:
         raise HTTPException(
@@ -227,7 +253,7 @@ def recompute(case_id: str, db: Session = Depends(get_db)):
             detail=f"A case with status '{case.status}' cannot be recomputed",
         )
 
-    recompute_case(db, case)
+    recompute_case(db, case, actor_id=user.id)
     db.commit()
 
     return to_case_response(
@@ -240,11 +266,9 @@ def assign_reviewer(
     case_id: str,
     body: AssignmentRequest,
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
-    # Provisional: admin only once login exists.
-    case = db.get(CaseDB, case_id, with_for_update=True)
-    if case is None:
-        raise HTTPException(status_code=404, detail="Case not found")
+    case = _case_for_action(db, user, case_id, CaseAction.ASSIGN_REVIEWER, lock=True)
 
     if body.reviewer_id is not None:
         reviewer = db.get(UserDB, body.reviewer_id)
@@ -263,6 +287,7 @@ def assign_reviewer(
             CaseEventDB(
                 id=str(uuid4()),
                 case_id=case.id,
+                actor_id=user.id,
                 occurred_at=now,
                 event_type="assignment_changed",
                 from_status=case.status,
@@ -273,9 +298,19 @@ def assign_reviewer(
                 },
             )
         )
+        audit = AuditEvent(
+            event_type=AuditEventType.CASE_ASSIGNMENT_CHANGED,
+            occurred_at=now,
+            outcome=AuditOutcome.SUCCESS,
+            actor_id=user.id,
+            case_id=case.id,
+            previous_reviewer_id=previous,
+            new_reviewer_id=body.reviewer_id,
+        )
         case.assigned_reviewer_id = body.reviewer_id
         case.updated_at = now
         db.commit()
+        emit_audit_event(audit)
 
     return to_case_response(
         db, case, db.get(DetectionDB, case.detection_id)
@@ -283,10 +318,12 @@ def assign_reviewer(
 
 
 @router.get("/{case_id}/history", response_model=CaseHistory)
-def get_case_history(case_id: str, db: Session = Depends(get_db)):
-    case = db.get(CaseDB, case_id)
-    if case is None:
-        raise HTTPException(status_code=404, detail="Case not found")
+def get_case_history(
+    case_id: str,
+    db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
+):
+    case = _case_for_action(db, user, case_id, CaseAction.VIEW_CASE_HISTORY)
 
     events = [
         HistoryEvent(

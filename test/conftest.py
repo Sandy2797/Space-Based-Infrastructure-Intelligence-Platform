@@ -1,9 +1,14 @@
+import secrets
 
 import pytest
-
-from sqlalchemy import create_engine
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
+
+from app.models.case import CaseDB
+from app.models.user import UserDB
 from app.models.monitoring_area import MonitoringAreaDB
+from security.authentication.token import create_access_token
 from app.db.database import (
     Base,
     get_db,
@@ -89,3 +94,58 @@ def two_monitoring_areas(isolated_database, monitoring_area):
         db.refresh(second_area)
 
         return monitoring_area, second_area.id
+
+
+@pytest.fixture
+def case_admin(isolated_database, monkeypatch, request):
+    """Authenticate the module client for existing case workflow tests."""
+    secret = secrets.token_urlsafe(48)
+    monkeypatch.setenv("SECURITY_JWT_SECRET", secret)
+    with Session(isolated_database) as db:
+        admin = UserDB(
+            email="admin@example.com", role="admin", status="active",
+            hashed_password="unused",
+        )
+        db.add(admin)
+        db.commit()
+        token = create_access_token(admin.id, secret)
+    monkeypatch.setitem(request.module.client.headers, "Authorization", f"Bearer {token}")
+
+
+@pytest.fixture
+def case_id(monitoring_area, isolated_database):
+    client = TestClient(app)
+    images = []
+    for day in ("10", "15"):
+        response = client.post(
+            "/api/v1/images",
+            json={
+                "monitoring_area_id": monitoring_area,
+                "provider": "synthetic_test_data",
+                "file_reference": f"{day}.tif",
+                "acquired_at": f"2026-11-{day}T10:00:00Z",
+                "crs": "EPSG:4326",
+                "width": 100,
+                "height": 100,
+                "band_count": 3,
+            },
+        )
+        assert response.status_code == 201, response.text
+        images.append(response.json()["id"])
+    response = client.post(
+        "/api/v1/detections",
+        json={
+            "before_image_id": images[0],
+            "after_image_id": images[1],
+            "observed_at": "2026-11-20T08:30:00Z",
+            "geometry": {"type": "Point", "coordinates": [31.05, 30.05]},
+            "origin_category": "human_made",
+            "confidence": 0.9,
+            "quality_level": "good",
+            "change_type": "construction",
+            "model_version": "test-model",
+        },
+    )
+    assert response.status_code == 201, response.text
+    with Session(isolated_database) as db:
+        return db.scalars(select(CaseDB.id)).one()

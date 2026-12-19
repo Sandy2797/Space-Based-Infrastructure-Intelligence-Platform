@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.main import app
 from app.models.user import UserDB
 
+pytestmark = pytest.mark.usefixtures("case_admin")
 client = TestClient(app)
 
 
@@ -24,42 +25,6 @@ def make_user(isolated_database):
             return user.id
 
     return make
-
-
-@pytest.fixture
-def case_id(monitoring_area):
-    images = []
-    for day in ("10", "15"):
-        response = client.post(
-            "/api/v1/images",
-            json={
-                "monitoring_area_id": monitoring_area,
-                "provider": "synthetic_test_data",
-                "file_reference": f"{day}.tif",
-                "acquired_at": f"2026-11-{day}T10:00:00Z",
-                "crs": "EPSG:4326",
-                "width": 100,
-                "height": 100,
-                "band_count": 3,
-            },
-        )
-        images.append(response.json()["id"])
-    response = client.post(
-        "/api/v1/detections",
-        json={
-            "before_image_id": images[0],
-            "after_image_id": images[1],
-            "observed_at": "2026-11-20T08:30:00Z",
-            "geometry": {"type": "Point", "coordinates": [31.05, 30.05]},
-            "origin_category": "human_made",
-            "confidence": 0.9,
-            "quality_level": "good",
-            "change_type": "construction",
-            "model_version": "test-model",
-        },
-    )
-    assert response.status_code == 201, response.text
-    return client.get("/api/v1/cases").json()["items"][0]["id"]
 
 
 def assign(case_id, reviewer_id):
@@ -143,10 +108,7 @@ def test_assigned_to_filter(case_id, make_user):
     assign(case_id, reviewer)
     assert ids(assigned_to="unassigned") == []
     assert ids(assigned_to=reviewer) == [case_id]
-    assert (
-        client.get("/api/v1/cases", params={"assigned_to": "me"}).status_code
-        == 422
-    )
+    assert ids(assigned_to="me") == []  # The requesting admin is not assigned.
 
 
 def test_reviewer_list_has_only_active_reviewers(make_user):

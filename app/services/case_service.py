@@ -159,7 +159,7 @@ def create_case(db: Session, detection: DetectionDB) -> CaseDB:
     return case
 
 
-def recompute_case(db: Session, case: CaseDB) -> None:
+def recompute_case(db: Session, case: CaseDB, *, actor_id: str) -> None:
     """Run the engine again on current data and record it. The caller commits."""
     values = _case_values(db, db.get(DetectionDB, case.detection_id))
     new_status = values.pop("status")
@@ -176,6 +176,7 @@ def recompute_case(db: Session, case: CaseDB) -> None:
         CaseEventDB(
             id=str(uuid4()),
             case_id=case.id,
+            actor_id=actor_id,
             occurred_at=now,
             event_type="recommendation_recomputed",
             from_status=old_status,

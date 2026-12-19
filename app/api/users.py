@@ -8,11 +8,16 @@ from app.db.database import get_db
 from app.models.user import UserDB
 from app.schemas.user import ReviewerSummary
 
-# Provisional: admin only once login exists.
+from security.authorization.rbac import Role
+from security.dependencies import require_roles
+
 router = APIRouter(prefix="/api/v1/users", tags=["Users"])
 
 
-@router.get("", response_model=list[ReviewerSummary])
+@router.get(
+    "", response_model=list[ReviewerSummary],
+    dependencies=[Depends(require_roles(Role.ADMIN))],
+)
 def list_reviewers(
     role: Literal["reviewer"],
     db: Session = Depends(get_db),
