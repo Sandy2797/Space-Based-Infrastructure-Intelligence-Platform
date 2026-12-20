@@ -90,14 +90,10 @@ This document records the Backend and GIS technical decisions, their rationale, 
 - Infrastructure assets: registration, retrieval, and filtering.
 - Satellite images: metadata registration and retrieval.
 - Detections: creation, retrieval, filtering, and nearby-asset spatial queries.
+- Login and current user, reviewer listing, case queries, assignment, recomputation, decisions and history.
+- PR #21 adds admin management of analyst area access.
 
-**Pending resources and integrations:**
-- Permit records.
-- Verification cases.
-- Dashboard-specific integration.
-- Feedback and audit integration.
-
-**Status:** Initial Backend and GIS API implementation is complete for the resources listed above. Team integration contracts remain pending.
+**Status:** The synthetic case workflow is verified. See [known issues](KNOWN_ISSUES.md) for access limitations, dashboard validation and remaining integrations.
 
 ## 9. Data Validation and Integrity
 **Decision:** Apply validation at API and database levels where appropriate.
@@ -162,14 +158,18 @@ A missing permit record does not establish illegal activity. AI predictions and 
 
 **Status:** Adopted as a project design constraint.
 
-## 14. Pending Technical Decisions
-1. Production PostgreSQL/PostGIS deployment configuration.
-2. Production satellite raster file/object storage.
-3. Final detection geometry and AI evidence contract with Nada.
-4. Final NBVE request/response contract with Rana.
-5. Authentication and authorization integration with Seif.
-6. Feedback and audit data contracts with Mohamed.
-7. Future database schemas for permits, forecasts, verification cases, users, feedback, and audit records.
+## 14. Integration decisions and open questions
+
+Reviewed 20 December 2026 for the [PR #21 snapshot](database-architecture.md).
+
+| Topic | Decision | Follow-up |
+|---|---|---|
+| Detection evidence | Require EPSG:4326. Preserve null confidence and unknown quality. | Nada and Rana validate scoring inputs and prevent duplicate uncertainty penalties. |
+| Asset context | Select the highest-impact eligible asset. Distance breaks ties. | Rana and Sandy verify a single recommendation route. |
+| Access | Resolve identity from the database. Derive reviewer scope from assignment and analyst scope from area grants. | Sandy and Seif extend checks to related resources. |
+| Dashboard | Allow explicit origins only. The local Vite origin is `http://localhost:5173`. | Rana and Sandy verify the browser workflow and agree on the deployed origin. |
+| Audit | Keep case history separate from the security audit stream. | Mohamed and Seif agree on persistence, retention and write failures. |
+| Data sources | Preserve originals and require permission for restricted records. | Confirm hosting, image storage, permit coverage and forecast delivery before rollout. |
 
 ## 15. Document Maintenance
 Update this document when implementation changes or when team integration requirements are approved.

@@ -51,7 +51,7 @@ Endpoints:
 The collection endpoint supports monitoring area, asset type, and bounding-box filters.
 
 ## 5. Detection Geometry
-The current detection API accepts GeoJSON Point geometry with longitude and latitude coordinates.
+The [detection API](../contracts/detection-v1.md) accepts GeoJSON Point, Polygon and MultiPolygon in longitude, latitude order. Submit EPSG:4326. The optional footprint accepts Polygon.
 
 Detection records reference before and after satellite images. The backend validates that:
 - Both images exist.
@@ -60,9 +60,9 @@ Detection records reference before and after satellite images. The backend valid
 - The before image was acquired earlier.
 - Both image CRS metadata values match.
 - The observation timestamp is timezone-aware.
-- Confidence is between 0 and 1.
+- Confidence is null or between 0 and 1 inclusive.
 
-The current detection schema must not be assumed to support polygon masks. Any change to support AI-generated Polygon or MultiPolygon outputs requires agreement with the AI component owner and a corresponding database/API design review.
+Keep uncalibrated confidence null. The optional mask reference identifies external evidence. Matching CRS metadata alone does not verify pixel alignment. Check the pair before interpreting change.
 
 ## 6. Spatial Storage
 PostgreSQL uses PostGIS geometry columns with SRID 4326.
@@ -70,11 +70,12 @@ PostgreSQL uses PostGIS geometry columns with SRID 4326.
 Current geometry columns:
 - `monitoring_areas.geometry`: GEOMETRY.
 - `infrastructure_assets.location`: GEOMETRY.
-- `detections.geometry`: POINT.
+- `detections.geometry`: GEOMETRY.
+- `detections.footprint`: nullable POLYGON.
 
 SQLite uses JSON geometry storage for local development and automated tests.
 
-GiST spatial indexes are implemented for the three PostgreSQL geometry columns.
+GiST indexes cover area geometry, asset location and detection geometry. The footprint has no dedicated spatial index.
 
 ## 7. Spatial Queries
 The backend provides a nearby-detection endpoint:
@@ -99,14 +100,13 @@ The database stores metadata and file references rather than raster bytes in ord
 - Monitoring area and infrastructure asset persistence.
 - Detection persistence and retrieval.
 - PostGIS spatial queries.
+- Detection evidence storage and automatic case creation with an NBVE result.
 
 **Pending:**
-- Production raster/object storage.
-- AI inference and evidence-quality integration.
-- Final AI geometry and detection contract.
-- Forecast integration.
-- Permit data integration.
-- NBVE integration.
+- Authorized image storage, preview delivery and endpoint access checks.
+- Validation against real AI output and agreement on scoring without calibrated confidence.
+- Forecast generation and dashboard display.
+- Permit record lookup.
 
 ## 10. Integration Requirements
 Before changing the detection schema, agree on:

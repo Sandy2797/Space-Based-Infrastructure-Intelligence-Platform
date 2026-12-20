@@ -1,5 +1,7 @@
 # System Architecture
 
+Reviewed 20 December 2026 on the [PR #21 schema](../database-architecture.md). See [known issues](../KNOWN_ISSUES.md) for verification by branch and limits on using real data.
+
 ## Project
 Space-Based Infrastructure Intelligence Platform
 
@@ -56,7 +58,7 @@ Responsibilities:
 - Evaluate confidence and evidence quality.
 - Develop predictive forecasting.
 
-**Status:** AI integration contract and backend connection pending.
+**Status:** The [detection contract](../contracts/detection-v1.md) and storage path support synthetic inputs. Validate an approved pipeline output with Nada before claiming live integration.
 
 ### 3.3 Verification Intelligence
 **Owner:** Rana
@@ -67,7 +69,7 @@ Responsibilities:
 - Recommend verification actions.
 - Develop the GIS dashboard.
 
-**Status:** NBVE and backend integration contract pending.
+**Status:** Detection creation stores an NBVE result with the case. Provisional ranking for missing confidence and the live dashboard demonstration remain open.
 
 ### 3.4 Security
 **Owner:** Seif
@@ -78,7 +80,7 @@ Responsibilities:
 - Restricted-data access.
 - Trusted evidence management.
 
-**Status:** Integration pending.
+**Status:** Login and database-backed case permissions are integrated. PR #21 adds analyst grants. Image and other resource permissions still require separate enforcement.
 
 ### 3.5 Feedback and Evaluation
 **Owner:** Mohamed
@@ -89,7 +91,7 @@ Responsibilities:
 - Audit logging.
 - Testing and evaluation.
 
-**Status:** Integration pending.
+**Status:** Case decisions and history are stored. Structured logging is available. The persistent audit adapter and feedback integration remain open.
 
 ## 4. Backend Technology Stack
 - Python 3.13.
@@ -109,7 +111,7 @@ Responsibilities:
 - GeoJSON coordinate order: longitude, latitude.
 - Monitoring areas: Polygon or MultiPolygon.
 - Infrastructure assets: supported GeoJSON geometry types.
-- Current detection geometry: Point.
+- Detections accept Point, Polygon or MultiPolygon in EPSG:4326. The optional footprint is a Polygon.
 - Satellite images retain source CRS metadata.
 - Before and after images used in a detection must have matching CRS metadata.
 

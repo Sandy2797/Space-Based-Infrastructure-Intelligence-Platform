@@ -1,54 +1,50 @@
 # Backend and GIS known issues
 
-Updated 18 December 2026 for `feature/backend-assignment` at `e1ea3d9`.
-
-[PR #2](https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/pull/2) merged the core GIS and detection APIs into `main` at `0562818`. The NBVE changes, cases, users, history, account status and assignment features remain on the follow-up branches.
+Reviewed 20 December 2026 against `docs/backend-database-architecture` at `b6910f5`. This snapshot includes area access from [PR #21](https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/pull/21). Check the target branch before assuming these changes are deployed.
 
 ## Before the demo
 
-**Use synthetic data until access controls are in place.** Anyone who can reach the API can read cases, decide eligible cases, list reviewers and change assignments.
+Use synthetic data. Case routes require authentication, but the reviewed image routes still accept unauthenticated requests and return `file_reference`. A successful case pilot does not establish access control across the whole API.
 
-| Issue | Current behavior | Next step |
+| Priority | Current behavior | Next check |
 |---|---|---|
-| Missing confidence | With `confidence=null`, NBVE produces no ranking. The case enters `needs_more_information` and a decision returns HTTP 409. | Agree on a review path that preserves null confidence (Rana, Nada and Sandy). |
-| Duplicate route | This branch and [PR #5](https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/pull/5) both define `GET /api/v1/detections/{id}/recommendation`. This branch recalculates recommendations, so the response can differ from the saved case. | Choose one handler and agree when to use the saved result (Rana and Sandy). |
-| Asset selection | `nearest_asset` shows the highest-impact asset within the monitoring area at a distance of less than 1,000 m. Distance breaks ties. | Confirm the impact rule and asset availability flags (Rana and Sandy). |
-| Dashboard | Without CORS, a dashboard on another origin needs a proxy. | Agree on the dashboard origin, configure CORS and test the browser workflow (Sandy and Rana). |
-| AI integration | The dashboard and API have yet to run together with Nada's output. | Check `evidence` vs `evidence_quality`, asset ID types and polygon footprints with Nada and Rana. |
+| Resource access | Case permissions do not automatically protect image, asset, detection or recommendation routes. | Sandy and Seif should enforce scope on lists and direct IDs, protect registration and remove restricted references from ordinary responses before using real data. |
+| Missing confidence | With `confidence=null`, the current engine withholds ranking. The case enters `needs_more_information`. An otherwise authorized decision returns 409. | Nada, Rana and Sandy should test the proposed provisional scoring rules on real outputs. Keep confidence null until calibration. |
+| AI evidence | Bare-to-Built is candidate evidence. The backend stores `evidence_quality` and `quality_flags` without inventing a quality level or origin. | Compare an authorized model result with the stored detection and dashboard. Check asset ID types, geometry and footprint. |
+| Dashboard | [CORS](dashboard-cors.md) is disabled by default. Set `DASHBOARD_ORIGINS=http://localhost:5173` before starting the local API for Rana’s Vite client. | Repeat login, assignment, case display and history in the actual React application. Configure the deployment origin only when known. |
+| Recommendation | The detection recommendation route calculates a fresh result. Case reads show the stored snapshot. A later asset change can produce different results. | Rana and Sandy agreed to retain one handler. Verify duplicate removal in [PR #5](https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/pull/5) before integration. |
 
-## Assignment and access
+## Case access in this snapshot
 
-- `PATCH /api/v1/cases/{id}/assignment` assigns one active reviewer or clears the assignment. Changes create an `assignment_changed` history event.
-- `GET /api/v1/users?role=reviewer` lists active reviewers. The case filter `assigned_to` accepts a reviewer ID or `unassigned`. The value `me` returns HTTP 422.
-- Accounts start as `inactive`. Only `active` accounts pass the login check. A `suspended` account cannot authenticate. Account creation, activation and login endpoints are pending.
+- Login and current-user routes are available. New accounts default to inactive. Protected requests reload the user’s current role and status. Only active users can authenticate. Account provisioning still needs a documented workflow.
+- Admins manage assignment and list active reviewers. Reviewers see only currently assigned cases. Out-of-scope case IDs return 404. The filter `assigned_to=me` resolves to the authenticated user.
+- [Area access](analyst-area-access.md) starts empty. An admin must grant the pilot analyst access before the analyst can list, view or recompute cases. Both source images must belong to the same granted area. A decision on a visible case returns 403 for analysts.
+- New authenticated decisions record `reviewer_id`. Recomputations and assignment changes record `actor_id`. Historical or system rows can have null actors. Case history uses `assignment_changed`. The separate security event uses `case.assignment_changed`.
+- Login, assignment and grant changes produce structured logs. Durable audit storage, failure handling and feedback integration remain open with Mohamed and Seif. Case history does not provide a complete security audit.
 
-### Access rules pending authentication
-
-Decisions and events currently lack an authenticated actor. Once Seif supplies the authentication dependencies, Sandy can enforce these rules.
-
-- Restrict assignment and the reviewer list to admins. Reviewers can access only their assigned cases. Return HTTP 404 for cases outside their scope.
-- Allow analysts to view and recompute cases. Return HTTP 403 for analyst decisions.
-- Resolve `assigned_to=me` from the signed-in user. Use that identity for `reviewer_id` on new decisions and `actor_id` on new events. Older decisions keep their null reviewer IDs.
-
-## Other open work
+## Remaining integration work
 
 | Area | Remaining work | Owner |
 |---|---|---|
-| Audit and feedback | Case history exists. Persistent audit storage and feedback fields are pending. Seif still needs to confirm the event names. | Mohamed and Seif |
-| Permits | For human-made changes with an unknown type, confirm `insufficient_data` with Rana. Once records are connected, use `no_record` only after a successful lookup finds no match. A missing record does not establish illegal activity. | Sandy and the team |
-| Images | Registration stores metadata and a `file_reference`. Agree on shared storage before adding uploads and previews. | Team |
-| Forecasts | The API accepts forecast input. No component produces it yet. | Forecast owner |
-| Record editing | General update and delete endpoints are pending. | Sandy |
+| Permits | Human-made changes with unknown type use `insufficient_data`. A2 requires established permit applicability. Defer A5 while type and applicability are unresolved. Permit lookup remains a proposal. Reserve `no_record` for a successful complete search with no relevant record. Missing records never prove illegal activity. | Sandy and Rana |
+| Assets | The field `nearest_asset` reports the highest-impact eligible asset. Distance breaks ties. New assets require criticality from 1 to 5. Legacy rows may lack it. | Sandy and Rana |
+| Images | Registration stores metadata and a reference. Agree on private storage, permitted preview crops and access checks. Upload and preview delivery remain pending. | Sandy, Nada and Seif |
+| Forecasts | Detection input accepts a forecast. Prediction generation and dashboard delivery still need end-to-end evidence. | Nada and Rana |
+| Record editing | Confirm whether the prototype needs general edits, archival or deletion. Preserve referenced history. | Sandy |
 
-## Local verification
+## Verification by revision
 
-These checks ran locally on 18 December 2026 at `e1ea3d9`. GitHub Actions runs the SQLite suite on `main` and pull requests into it. PostGIS tests run manually.
+Results below describe separate runs. Do not add test counts across branches.
 
-| Check | Result |
+| Revision or stage | Evidence |
 |---|---|
-| `python -m pytest -q` | 140 SQLite tests passed |
-| `python -m pytest integration_tests -q` | 6 PostGIS tests passed on `space_infra_test` |
-| Alembic `heads` and `current` | Single head `b9e4f1a2c6d8` matched the existing test database |
-| `python -m alembic check` | No new upgrade operations detected |
+| PR #2, historical | Empty database upgraded through `39fd871ba391`. |
+| Assignment at `e1ea3d9`, historical | 140 SQLite tests and 6 PostGIS endpoint tests passed. The test database matched `b9e4f1a2c6d8`. |
+| Assignment at `b7ce1f6`, historical | Disposable PostGIS upgrade, downgrade to base, re-upgrade and Alembic check passed through `b9e4f1a2c6d8`. |
+| [PR #19](https://github.com/Sandy2797/Space-Based-Infrastructure-Intelligence-Platform/pull/19), separate CORS follow-up | 182 SQLite tests passed, including 24 CORS tests. |
+| Area access working tree based on `f881bbe`, committed as `09c2bae` | 183 SQLite tests passed. The synthetic pilot verified grant and revocation, null confidence, reassignment, dismissal, history and 401/403/404 responses. |
+| Same area access migration run | PostgreSQL 17.12 and PostGIS 3.7.0. Twelve linear revisions to `c6a9d83f421e`, nine application tables, four spatial columns and three GiST indexes. Empty upgrade, downgrade, re-upgrade and Alembic check passed. |
 
-PR #2 recorded an empty-database upgrade through `39fd871ba391`. A fresh upgrade, downgrade and re-upgrade of the extended chain through `b9e4f1a2c6d8` still need verification on a disposable PostGIS database.
+GitHub Actions runs SQLite tests on pushes to main and pull requests targeting main or feature/backend-assignment. Run PostGIS endpoint tests separately on the combined release candidate. The migration round trip did not exercise those endpoints or rollback with populated data.
+
+See the [schema reference](database-architecture.md) for keys, grant rollout and rollback limits.

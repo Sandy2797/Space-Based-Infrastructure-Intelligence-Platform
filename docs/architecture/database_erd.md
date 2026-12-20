@@ -1,6 +1,8 @@
 
 # Database Design
 
+> **Historical design.** For the nine-table PR #21 snapshot, use the [current ERD and field dictionary](../database-architecture.md). The original baseline below predates cases, users, history and analyst grants. Its implementation status applies only to that baseline.
+
 ## Project
 Space-Based Infrastructure Intelligence Platform
 

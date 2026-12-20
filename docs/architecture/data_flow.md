@@ -61,10 +61,14 @@ Implemented database entities:
 - SatelliteImage.
 - InfrastructureAsset.
 - Detection.
+- Verification case, decision and history event.
+- User and, in PR #21, analyst monitoring-area grant.
+
+See the [schema reference](../database-architecture.md) for physical table names and relationships.
 
 The backend supports PostgreSQL with PostGIS for native geometry storage and spatial queries. This configuration has been tested locally using Docker. SQLite is supported for development and automated tests.
 
-Current geometry storage uses EPSG:4326. Monitoring area and infrastructure asset geometries are transformed into this CRS. Detection geometry is currently Point.
+Monitoring areas and assets use EPSG:4326 storage. Detections must already use EPSG:4326 and can be points, polygons or multipolygons. A map marker cannot replace the original geometry.
 
 Satellite image metadata and file references are stored in the database. Registration does not itself upload or process the referenced raster file.
 
@@ -81,14 +85,22 @@ The backend currently provides:
 
 API request and response details are documented in `docs/API.md`.
 
-Permit, verification-case, feedback, audit, and dashboard-specific integration endpoints remain pending.
+### Detection to decision
+
+1. Register two image metadata records in one monitoring area. Validate source dates and CRS before accepting a detection.
+2. Store the detection and create its case in one transaction. Record the NBVE result even if missing confidence prevents ranking.
+3. Resolve the signed-in user from the database. Filter cases before counting or paging. PR #21 scopes analysts to granted areas. Reviewers see their assigned cases.
+4. An admin can reassign the case. An authorized reviewer can submit an eligible decision. Save authenticated attribution and preserve the recommendation snapshot.
+5. Retrieve case history separately from security audit events. The audit writer still needs a persistent store.
+
+The [synthetic pilot](../KNOWN_ISSUES.md#verification-by-revision) exercised the backend. A live dashboard run, real AI input, permit lookup and feedback integration remain open.
 
 ## 6. Integration Dependencies
 
-- Nada must confirm the detection JSON schema, geometry type, CRS, model version, confidence, evidence-quality fields, and sample outputs.
-- Rana must confirm the NBVE input/output contract and verification-case storage requirements.
-- Seif must coordinate authentication, authorization, and restricted fields.
-- Mohamed must define feedback and audit event requirements.
+- Nada supplies an authorized AI sample and evidence provenance.
+- Rana verifies recommendation route ownership, ranking behavior and dashboard field mapping.
+- Seif supplies resource authorization helpers. Sandy integrates them into the backend routes.
+- Mohamed supplies durable audit storage and the feedback contract. Seif connects the event emitter.
 
 Independent development may use clearly labelled mock data until these contracts are agreed.
 
@@ -116,11 +128,10 @@ Independent development may use clearly labelled mock data until these contracts
 **Pending or dependent on integration:**
 - Production database deployment.
 - Production raster file/object storage.
-- AI model and evidence-quality integration.
-- Permit data integration.
-- NBVE and verification-case integration.
-- Authentication and authorization.
-- Dashboard integration.
-- Feedback and audit integration.
+- Real AI results and provisional scoring policy.
+- Permit lookup and source permissions.
+- Authorization for related resources.
+- Live dashboard verification.
+- Feedback and durable audit integration.
 
 This document distinguishes the implemented Backend and GIS functionality from the remaining platform-wide integrations.
