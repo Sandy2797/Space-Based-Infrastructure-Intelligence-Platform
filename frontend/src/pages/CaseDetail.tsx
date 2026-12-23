@@ -7,14 +7,25 @@ import {
   getDetection,
   getHistory,
   getImage,
+  getPreview,
   listReviewers,
   recomputeCase,
   submitDecision,
 } from '../api/client';
 import { useViewer } from '../viewer';
-import type { ActionId, Case, DecisionType, Detection, HistoryEvent, Reviewer, SatelliteImage } from '../api/types';
+import type {
+  ActionId,
+  Case,
+  DecisionType,
+  Detection,
+  HistoryEvent,
+  Reviewer,
+  SatelliteImage,
+  Side,
+} from '../api/types';
 import { BandPill, StatusPill } from '../components/Pills';
 import { DetailMap } from '../components/Maps';
+import { NearbyHistory } from '../components/NearbyHistory';
 import {
   ACTION_LABELS,
   CHANGE_LABELS,
@@ -25,7 +36,6 @@ import {
   fmtDate,
   pct,
 } from '../lib/labels';
-import { isWebImage } from '../lib/images';
 
 const EVENT_LABELS: Record<HistoryEvent['type'], string> = {
   case_created: 'Case created',
@@ -35,25 +45,35 @@ const EVENT_LABELS: Record<HistoryEvent['type'], string> = {
 };
 
 // The backend returns image details and a file reference. The picture is shown once that reference is a web address.
-function Preview({ label, imageId }: { label: string; imageId: number }) {
+function Preview({ caseId, side, imageId }: { caseId: string; side: Side; imageId: number }) {
   const [image, setImage] = useState<SatelliteImage | null>(null);
-  const [broken, setBroken] = useState(false);
+  const [src, setSrc] = useState<string | null>(null);
+  const { viewer } = useViewer();
+  const label = side === 'before' ? 'Before' : 'After';
   useEffect(() => {
-    let cancelled = false;
+    const abort = new AbortController();
+    let url = '';
     setImage(null);
-    setBroken(false);
+    setSrc(null);
     getImage(imageId)
-      .then((i) => !cancelled && setImage(i))
+      .then((i) => !abort.signal.aborted && setImage(i))
+      .catch(() => {}); // details are optional: reviewers may not be allowed to read them
+    getPreview(caseId, side, abort.signal)
+      .then((blob) => {
+        if (abort.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      })
       .catch(() => {});
     return () => {
-      cancelled = true;
+      abort.abort();
+      if (url) URL.revokeObjectURL(url);
     };
-  }, [imageId]);
-  const src = image && !broken && isWebImage(image.file_reference) ? image.file_reference : null;
+  }, [caseId, side, imageId, viewer]);
   return (
     <figure className="preview">
       {src ? (
-        <img src={src} alt={`${label} satellite image`} onError={() => setBroken(true)} />
+        <img src={src} alt={`${label} satellite image`} onError={() => setSrc(null)} />
       ) : (
         <div className="placeholder">Picture not available</div>
       )}
@@ -255,8 +275,8 @@ export default function CaseDetail() {
           <section className="card">
             <h2>Before and after evidence</h2>
             <div className="previews">
-              <Preview label="Before" imageId={c.before_image_id} />
-              <Preview label="After" imageId={c.after_image_id} />
+              <Preview caseId={c.id} side="before" imageId={c.before_image_id} />
+              <Preview caseId={c.id} side="after" imageId={c.after_image_id} />
             </div>
             <p className="muted small">
               Change observed {fmtDate(det.observed_at)}. The original images stay untouched in storage.
@@ -266,6 +286,7 @@ export default function CaseDetail() {
             <h2>Location and nearby assets</h2>
             <DetailMap point={c.point} detection={det} asset={c.nearest_asset} />
           </section>
+          <NearbyHistory id={c.id} point={c.point} />
         </div>
 
         <div className="col">
@@ -329,8 +350,8 @@ export default function CaseDetail() {
                 </>
               )}
               <dt>Permit record</dt>
-              <dd>{c.permit.record_ref ?? 'No record reference'}</dd>
-              <dt>Permit checked</dt>
+              <dd>{c.permit.record_ref ?? 'Reference not shown'}</dd>
+              <dt>Last search attempted</dt>
               <dd>{c.permit.checked_at ? fmtDate(c.permit.checked_at) : 'Not recorded'}</dd>
               <dt>Nearest asset</dt>
               <dd>

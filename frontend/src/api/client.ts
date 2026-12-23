@@ -22,6 +22,7 @@ export const {
   assignReviewer,
   getMapData,
   getImage,
+  getPreview,
   listAreas,
   setAreaAccess,
 } = api;

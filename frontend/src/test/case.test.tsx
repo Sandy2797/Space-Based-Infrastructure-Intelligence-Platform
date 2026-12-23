@@ -18,4 +18,5 @@ test('the case page shows quality warnings and limits the notes', async () => {
   );
   expect(await screen.findByText('Quality warnings')).toBeInTheDocument();
   expect(screen.getByLabelText(/Notes/)).toHaveAttribute('maxlength', '2000');
+  expect(await screen.findByText(/this case/)).toBeInTheDocument();
 });

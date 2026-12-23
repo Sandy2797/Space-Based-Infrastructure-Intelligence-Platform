@@ -44,8 +44,8 @@ In sample-data mode a **Viewing as** switch imitates these roles. It does not im
 
 ## Waiting on the backend
 
-- Before/after pictures: the case page shows each image's details, and shows the picture once `file_reference`
-  is an `http(s)` address of a PNG, JPEG or WebP file.
+- Before/after pictures: loaded from `GET /cases/{case_id}/images/{before|after}/preview` (PNG, proposed by the
+  backend, not built yet). Until then the page shows "Picture not available".
 - Analyst access works by user ID. A way to list analysts and their current areas would replace typing the ID.
 - Permit comparison shows status, record reference and check date. The record's location, activity and dates
   are not in the API.

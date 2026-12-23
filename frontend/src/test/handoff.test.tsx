@@ -1,9 +1,9 @@
+import { getPreview } from '../api/live';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 import * as mock from '../api/mock';
-import { isWebImage } from '../lib/images';
 import CaseDetail from '../pages/CaseDetail';
 import CaseQueue from '../pages/CaseQueue';
 
@@ -35,7 +35,11 @@ test('the high priority link filters the queue', async () => {
   expect(screen.queryByRole('link', { name: /case-0002/ })).not.toBeInTheDocument();
 });
 
-test('only web pictures are shown', () => {
-  expect(isWebImage('https://example.org/a.png')).toBe(true);
-  expect(isWebImage('samples/image_before.tif')).toBe(false);
+test('a preview is accepted only when it is a PNG', async () => {
+  const reply = (type: string) => vi.fn().mockResolvedValue(new Response('x', { headers: { 'content-type': type } }));
+  vi.stubGlobal('fetch', reply('image/png'));
+  await expect(getPreview('c1', 'before')).resolves.toBeTruthy();
+  vi.stubGlobal('fetch', reply('text/html'));
+  await expect(getPreview('c1', 'after')).rejects.toThrow('No preview');
+  vi.unstubAllGlobals();
 });

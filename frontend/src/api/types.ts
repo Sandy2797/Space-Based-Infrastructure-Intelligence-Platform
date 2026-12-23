@@ -187,8 +187,10 @@ export interface MapData {
 export interface SatelliteImage {
   id: number;
   provider: string;
-  file_reference: string;
+  file_reference?: string; // Sandy plans to remove this from responses
   acquired_at: string;
   width: number;
   height: number;
 }
+
+export type Side = 'before' | 'after';

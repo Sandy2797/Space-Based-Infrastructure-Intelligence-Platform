@@ -3,6 +3,7 @@ import { ApiError } from './errors';
 import { forecastsById } from '../lib/forecast';
 import type {
   Case,
+  Side,
   CaseFilters,
   Detection,
   DecisionBody,
@@ -119,6 +120,21 @@ export async function getMapData(range: DateRange): Promise<MapData> {
 }
 
 export const getImage = (id: number) => request<SatelliteImage>(`/images/${id}`);
+/** Sandy's proposed case preview route. The token goes in a header, never in the address. */
+export async function getPreview(caseId: string, side: Side, signal?: AbortSignal): Promise<Blob> {
+  const res = await fetch(`${BASE}${casePath(caseId)}/images/${side}/preview`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    cache: 'no-store',
+    signal,
+  });
+  if (res.status === 401 && token) {
+    setToken(null);
+    onSessionExpired();
+  }
+  if (!res.ok || !res.headers.get('content-type')?.startsWith('image/png'))
+    throw new ApiError(res.status, 'No preview');
+  return res.blob();
+}
 export const listAreas = () => request<MapData['areas']>('/monitoring-areas');
 export const setAreaAccess = (areaId: number, userId: string, active: boolean) =>
   request<unknown>(`/monitoring-areas/${areaId}/access/${encodeURIComponent(userId)}`, {

@@ -196,3 +196,8 @@ export async function setAreaAccess(areaId: number, userId: string, active: bool
   if (!MOCK_AREAS.some((a) => a.id === areaId)) throw new ApiError(404, 'Monitoring area not found');
   if (active && userId !== 'ana-1') throw new ApiError(404, 'User not found');
 }
+
+// Sample mode has no pictures.
+export async function getPreview(): Promise<Blob> {
+  throw new Error('No preview');
+}
