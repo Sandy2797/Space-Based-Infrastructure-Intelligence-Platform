@@ -4,6 +4,9 @@ import { expect, test, vi } from 'vitest';
 import CaseDetail from '../pages/CaseDetail';
 import * as mock from '../api/mock';
 
+// This component test renders without ViewerProvider. Use the sample admin directly.
+vi.mock('../viewer', () => ({ useViewer: () => ({ viewer: mock.MOCK_VIEWERS[0] }) }));
+
 // Leaflet cannot draw in the test browser.
 vi.mock('../components/Maps', () => ({ DetailMap: () => null }));
 

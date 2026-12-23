@@ -43,7 +43,9 @@ export function setSessionExpiredHandler(handler: () => void) {
 export const hasToken = () => token !== null;
 export const logout = () => setToken(null);
 
-const UNREACHABLE = 'Cannot reach the backend. Check that it is running on port 8000';
+const UNREACHABLE = import.meta.env.DEV
+  ? 'Cannot reach the backend. Check that it is running on port 8000'
+  : 'Cannot connect to the service. Check your connection and try again.';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {};
@@ -69,7 +71,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       setToken(null);
       onSessionExpired();
     }
-    const fallback = res.status >= 500 ? `${UNREACHABLE}, then look at its terminal` : res.statusText;
+    const fallback =
+      res.status >= 500
+        ? import.meta.env.DEV
+          ? `${UNREACHABLE}, then look at its terminal`
+          : 'The service could not complete the request. Please try again.'
+        : res.statusText;
     throw new ApiError(res.status, detail || fallback);
   }
   return res.json() as Promise<T>;

@@ -601,3 +601,17 @@ button.link {
     color: var(--muted);
   }
 }
+
+.evidence-summary {
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .evidence-summary {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .evidence-summary dd {
+    margin-bottom: 8px;
+  }
+}

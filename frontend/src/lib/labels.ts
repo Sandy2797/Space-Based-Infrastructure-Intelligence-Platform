@@ -1,4 +1,13 @@
-import type { ActionId, Band, CaseStatus, ChangeType, OriginCategory, PermitStatus, QualityLevel } from '../api/types';
+import type {
+  ActionId,
+  Case,
+  Band,
+  CaseStatus,
+  ChangeType,
+  OriginCategory,
+  PermitStatus,
+  QualityLevel,
+} from '../api/types';
 
 export const ACTION_LABELS: Record<ActionId, string> = {
   A1: 'Request additional imagery',
@@ -61,3 +70,10 @@ export const BAND_LABELS: Record<Band, string> = { high: 'High', medium: 'Medium
 export const pct = (v: number | null) => (v == null ? 'Unavailable' : `${Math.round(v * 100)}%`);
 export const fmtDate = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+export function evidenceStrength(c: Case): string {
+  const rec = c.recommendation;
+  if (rec.status !== 'ready_for_review' || rec.factors.E == null) return 'Unknown';
+  const score = rec.factors.E;
+  return score >= 0.7 ? 'Strong' : score >= 0.4 ? 'Fair' : 'Weak';
+}

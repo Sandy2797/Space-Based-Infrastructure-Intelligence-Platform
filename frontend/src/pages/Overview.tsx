@@ -7,27 +7,66 @@ import { ACTION_LABELS, BAND_LABELS, CHANGE_LABELS, PERMIT_SHORT, STATUS_LABELS 
 import { FINISHED, bandOf, countBy, isOpen, scoreOf } from '../lib/stats';
 import { useViewer } from '../viewer';
 
-function Breakdown({ title, rows }: { title: string; rows: [string, number][] }) {
-  const max = Math.max(1, ...rows.map((r) => r[1]));
+import './overview.css';
+
+const icons: Record<string, string> = {
+  'Open cases': 'M3 5h7l2 3h9v12H3zM3 11h18',
+  'High priority': 'M12 3L2 21H22ZM12 10v4m0 3v.3',
+  'Need more information': 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3v.2',
+  Unassigned: 'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21a8 7 0 0 1 13-5m1 2h5',
+  Finished: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
+};
+const colors = ['#067f86', '#295bab', '#b16c07', '#8756ac', '#52637d', '#b63e50', '#46796e'];
+function Breakdown({
+  title,
+  rows,
+  ring = false,
+}: {
+  title: string;
+  rows: [string, number, string?][];
+  ring?: boolean;
+}) {
+  const total = rows.reduce((sum, row) => sum + row[1], 0);
+  const stops = rows.map(([, n], i) => {
+    const start = rows.slice(0, i).reduce((sum, r) => sum + r[1], 0);
+    return colors[i % colors.length] + ' ' + (start / total) * 100 + '% ' + ((start + n) / total) * 100 + '%';
+  });
   return (
-    <section className="card">
+    <section className="ov-box">
       <h2>{title}</h2>
-      {rows.length === 0 && <p className="muted">Nothing to show.</p>}
-      {rows.map(([label, n]) => (
-        <div className="bar-row" key={label}>
-          <span>{label}</span>
-          <span className="bar">
-            <span style={{ width: `${(n / max) * 100}%` }} />
-          </span>
-          <strong>{n}</strong>
+      <div className={ring ? 'ov-split' : ''}>
+        {ring && (
+          <div className="ov-ring" style={{ background: 'conic-gradient(' + stops.join(',') + ')' }}>
+            <span>
+              <b>{total}</b>
+              {total === 1 ? 'case' : 'cases'}
+            </span>
+          </div>
+        )}
+        <div className="ov-bars">
+          {rows.map(([label, n, color], i) => (
+            <div key={label}>
+              <div className="ov-line">
+                {ring && <i style={{ background: colors[i % colors.length] }} />}
+                <span>{label}</span>
+                <strong>{n}</strong>
+              </div>
+              {!ring && (
+                <div className="ov-track">
+                  <div style={{ width: (n / total) * 100 + '%', background: color ?? colors[i % colors.length] }} />
+                </div>
+              )}
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
     </section>
   );
 }
 
 export default function Overview() {
   const { viewer } = useViewer();
+  const [attempt, setAttempt] = useState(0);
   const [cases, setCases] = useState<Case[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,15 +80,20 @@ export default function Overview() {
     return () => {
       cancelled = true;
     };
-  }, [viewer]);
+  }, [viewer, attempt]);
 
   if (error)
     return (
       <p className="error" role="alert">
-        Could not load the overview: {error}
+        Could not load the overview. {error} <button onClick={() => setAttempt((n) => n + 1)}>Try again</button>
       </p>
     );
-  if (!cases) return <p role="status">Loading overview…</p>;
+  if (!cases)
+    return (
+      <p className="sb-loading" role="status">
+        Loading overview…
+      </p>
+    );
 
   const open = cases.filter(isOpen);
   const bands = countBy(open, bandOf);
@@ -75,9 +119,26 @@ export default function Overview() {
 
   const urgent = open.filter((c) => bandOf(c) === 'high' || c.permit.status === 'mismatch');
 
+  const reviewer = viewer.role === 'reviewer';
+  const recent = [...cases].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)).slice(0, 5);
+  const statusChart = cases.length > 0 && (
+    <Breakdown
+      ring
+      title="All cases by status"
+      rows={Object.entries(statuses).map(([s, n]) => [STATUS_LABELS[s as Case['status']], n ?? 0])}
+    />
+  );
   return (
-    <>
-      <h1>Overview</h1>
+    <div className="ov">
+      <div className="ov-heading">
+        <div>
+          <h1>Overview</h1>
+          <p>{reviewer ? 'Cases assigned to you' : 'All cases you can access'}</p>
+        </div>
+        <Link className="ov-action" to={open.length ? '/cases?open=1' : '/history'}>
+          {open.length ? 'View open cases' : 'View history'} <span aria-hidden="true">→</span>
+        </Link>
+      </div>
       {urgent.length > 0 && (
         <section className="card alerts" aria-label="Alerts">
           <h2>
@@ -86,7 +147,7 @@ export default function Overview() {
           <p className="alert-list">
             {urgent.map((c) => (
               <span key={c.id}>
-                <Link to={`/cases/${c.id}`}>{c.id.slice(0, 9)}</Link>{' '}
+                <Link to={`/cases/${c.id}`}>{c.id.slice(0, 9).replace(/-$/, '')}</Link>{' '}
                 {[
                   bandOf(c) === 'high' && 'high priority',
                   c.permit.status === 'mismatch' && 'permit mismatch to review',
@@ -98,54 +159,96 @@ export default function Overview() {
           </p>
         </section>
       )}
-      <div className="tiles">
+      <div className="ov-metrics">
         {tiles.map(([label, n, to]) => (
-          <Link className="card tile" to={to} key={label}>
-            <span className="num">{n}</span>
-            <span className="muted">{label}</span>
+          <Link className="ov-box ov-tile" key={label} to={to} data-label={label}>
+            <svg
+              viewBox="0 0 24 24"
+              width="40"
+              height="40"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              fill="none"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d={icons[label]} />
+            </svg>
+            <b>{n}</b>
+            <span>{label}</span>
           </Link>
         ))}
       </div>
-      <div className="grid">
-        <Breakdown
-          title="Open cases by priority"
-          rows={(['high', 'medium', 'low', 'none'] as const)
-            .filter((b) => bands[b])
-            .map((b) => [b === 'none' ? 'Not ranked' : BAND_LABELS[b], bands[b] ?? 0])}
-        />
-        <Breakdown
-          title="All cases by status"
-          rows={Object.entries(statuses).map(([s, n]) => [STATUS_LABELS[s as Case['status']], n ?? 0])}
-        />
-        <Breakdown
-          title="Open cases by permit status"
-          rows={Object.entries(permits).map(([s, n]) => [PERMIT_SHORT[s as Case['permit']['status']], n ?? 0])}
-        />
-      </div>
-      <section className="card">
-        <h2>Highest priority open cases</h2>
-        {top.length === 0 && <p className="muted">There are no open cases.</p>}
-        <ul className="rows">
-          {top.map((c) => (
-            <li key={c.id}>
-              {c.recommendation.status === 'ready_for_review' ? (
-                <BandPill band={c.recommendation.priority.band} score={c.recommendation.priority.score} />
-              ) : (
-                <span className="pill neutral">Not ranked</span>
-              )}
-              <Link to={`/cases/${c.id}`}>
-                {c.change_type ? CHANGE_LABELS[c.change_type] : 'Change'} · {c.id.slice(0, 9)}
-              </Link>
-              <span>
-                {c.recommendation.status === 'ready_for_review'
-                  ? ACTION_LABELS[c.recommendation.ranked_actions[0].action]
-                  : 'Needs more information'}
-              </span>
-              <StatusPill status={c.status} />
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
+      {open.length === 0 ? (
+        <div className="ov-quiet">
+          {statusChart}
+          <section className="ov-box">
+            <h2>{reviewer ? 'No open cases assigned to you' : 'No open cases'}</h2>
+            {cases.length ? (
+              <>
+                <p>Recently updated cases</p>
+                {recent.map((c) => (
+                  <div className="ov-recent" key={c.id}>
+                    <Link to={'/cases/' + c.id}>{c.id.slice(0, 9).replace(/-$/, '')}</Link>
+                    <span>{new Date(c.updated_at).toLocaleDateString()}</span>
+                    <StatusPill status={c.status} />
+                  </div>
+                ))}
+              </>
+            ) : (
+              <p>
+                {reviewer
+                  ? 'New assignments will appear here.'
+                  : 'Priority and permit summaries will appear when cases are available.'}
+              </p>
+            )}
+          </section>
+        </div>
+      ) : (
+        <>
+          <div className="ov-charts">
+            <Breakdown
+              title="Open cases by priority"
+              rows={(['high', 'medium', 'low', 'none'] as const)
+                .filter((b) => bands[b])
+                .map((b) => [
+                  b === 'none' ? 'Not ranked' : BAND_LABELS[b],
+                  bands[b] ?? 0,
+                  { high: '#c43e4c', medium: '#cf860c', low: '#138366', none: '#667891' }[b],
+                ])}
+            />
+            {statusChart}
+            <Breakdown
+              title="Open cases by permit status"
+              rows={Object.entries(permits).map(([s, n]) => [PERMIT_SHORT[s as Case['permit']['status']], n ?? 0])}
+            />
+          </div>
+          <section className="ov-box">
+            <h2>Highest priority open cases</h2>
+            <ul className="rows">
+              {top.map((c) => (
+                <li key={c.id}>
+                  {c.recommendation.status === 'ready_for_review' ? (
+                    <BandPill band={c.recommendation.priority.band} score={c.recommendation.priority.score} />
+                  ) : (
+                    <span className="pill neutral">Not ranked</span>
+                  )}
+                  <Link to={`/cases/${c.id}`}>
+                    {c.change_type ? CHANGE_LABELS[c.change_type] : 'Change'} · {c.id.slice(0, 9).replace(/-$/, '')}
+                  </Link>
+                  <span>
+                    {c.recommendation.status === 'ready_for_review'
+                      ? ACTION_LABELS[c.recommendation.ranked_actions[0].action]
+                      : 'Needs more information'}
+                  </span>
+                  <StatusPill status={c.status} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}{' '}
+    </div>
   );
 }

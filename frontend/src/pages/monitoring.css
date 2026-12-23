@@ -1,0 +1,265 @@
+.gis {
+  font:
+    500 14px/1.5 OrbitManrope,
+    system-ui,
+    sans-serif;
+  color: #112949;
+}
+.gis-title,
+.gis-tools,
+.gis-choice,
+.gis-key,
+.gis-key span,
+.gis-layers label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.gis-title {
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.gis h1 {
+  font-size: 28px;
+  letter-spacing: -0.75px;
+  margin: 0;
+}
+.gis h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+.gis p {
+  color: #51647d;
+  margin: 0;
+}
+.gis-layout {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.gis-layout aside,
+.gis-frame,
+.gis-layout > [role] {
+  background: white;
+  border: 1px solid #dce4ef;
+  border-radius: 15px;
+  box-shadow: 0 3px 8px #11294d06;
+  overflow: hidden;
+}
+.gis-dates,
+.gis-layers,
+.gis-layout > [role] {
+  padding: 20px;
+}
+.gis-layers {
+  border-top: 1px solid #e0e8f1;
+}
+.gis label {
+  color: #354961;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 7px;
+  margin: 0;
+  min-width: 0;
+}
+.gis-dates label + label {
+  margin-top: 12px;
+}
+.gis-layers label {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 46px;
+}
+.gis-layers input {
+  accent-color: #067d80;
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.gis-layers b {
+  margin-left: auto;
+  border-radius: 7px;
+  background: #ecf4f8;
+  color: #156578;
+  font-size: 12px;
+  min-width: 26px;
+  text-align: center;
+  padding: 3px 5px;
+}
+.gis button,
+.gis select,
+.gis input[type='date'] {
+  font:
+    600 14px OrbitManrope,
+    system-ui,
+    sans-serif;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  color: #143355;
+  border: 1px solid #cbd7e4;
+  background: white;
+}
+.gis input[type='date'] {
+  width: 100%;
+}
+.gis button:hover {
+  background: #effafb;
+  border-color: #15858a;
+}
+.gis-tools,
+.gis-choice,
+.gis-warning {
+  padding: 14px 18px;
+  flex-wrap: wrap;
+}
+.gis-tools label {
+  flex-direction: row;
+  align-items: center;
+  flex: 1;
+  white-space: nowrap;
+  gap: 10px;
+}
+.gis select {
+  width: 100%;
+  max-width: 350px;
+  text-overflow: ellipsis;
+}
+.gis-tools button {
+  background: linear-gradient(110deg, #143d7a, #006c77);
+  color: white;
+  border: none;
+}
+.gis-tools button:hover {
+  background: #055e72;
+}
+.gis-choice,
+.gis-content > p {
+  padding: 12px 18px;
+  background: #e6f6f4;
+  color: #11575a;
+}
+.gis-content > p {
+  margin-bottom: 10px;
+  border-radius: 9px;
+}
+.gis-choice a {
+  font-weight: 750;
+}
+.gis .map {
+  height: clamp(415px, 54vh, 720px);
+  border-radius: 0;
+  border: 0;
+  background: #e8eef4;
+}
+.gis-key {
+  padding: 15px 18px;
+  justify-content: flex-start;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  color: #384e68;
+  font-size: 12px;
+}
+.gis-key span {
+  gap: 6px;
+}
+.gis .asset-icon.key {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 2px;
+}
+.gis-warning {
+  background: #fff6df;
+  color: #704400;
+}
+.gis-warning button {
+  margin-left: 8px;
+}
+.gis-layout > [role='alert'] {
+  color: #a12d2d;
+}
+@media (max-width: 950px) {
+  .gis-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gis-layout aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .gis-layers {
+    border-top: 0;
+    border-left: 1px solid #e0e8f1;
+  }
+  .gis-layers label {
+    min-height: 42px;
+  }
+  .gis input[type='date'],
+  .gis select {
+    font-size: 16px;
+  }
+}
+@media (max-width: 620px) {
+  .gis-layout aside {
+    display: block;
+  }
+  .gis-dates,
+  .gis-layers,
+  .gis-tools {
+    padding: 14px;
+  }
+  .gis-layers {
+    border-top: 1px solid #e0e8f1;
+    border-left: 0;
+  }
+  .gis h1 {
+    font-size: 24px;
+  }
+  .gis .map {
+    height: 60svh;
+    min-height: 310px;
+  }
+  .gis-tools label {
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .gis-tools select {
+    max-width: none;
+  }
+  .gis-tools button {
+    width: 100%;
+  }
+  .gis-layers label {
+    min-height: 44px;
+  }
+}
+.gis .gis-mobile,
+.gis-summary {
+  display: none;
+}
+@media (max-width: 620px) {
+  .gis .gis-mobile {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .gis-summary {
+    display: block;
+    color: #44627a;
+    margin-bottom: 8px;
+  }
+  .gis-layout aside[data-expanded='false'] {
+    display: none;
+  }
+  .gis-layout {
+    gap: 10px;
+  }
+}

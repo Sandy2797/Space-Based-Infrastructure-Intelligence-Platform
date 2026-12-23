@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { ViewerProvider } from './viewer';
 import './styles.css';
+import './polish.css';
+import { installIcon } from './branding';
+installIcon();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
