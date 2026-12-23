@@ -1,4 +1,4 @@
-// Types mirror the Week 3 API contract. Keep them in sync with the backend.
+// Types mirror the backend schemas (app/schemas/ on feature/backend-assignment and later).
 
 export type OriginCategory = 'human_made' | 'natural' | 'uncertain';
 export type ChangeType = 'construction' | 'demolition' | 'land_disturbance' | 'other';
@@ -31,6 +31,7 @@ export interface ReadyRecommendation {
   status: 'ready_for_review';
   engine_version: string;
   priority: { score: number; band: Band };
+  permit_status?: PermitStatus; // reported by the backend engine
   factors: { E: number; U: number; I: number; R: number; Ur: number };
   ranked_actions: RankedAction[];
   close_call: boolean;
@@ -52,12 +53,43 @@ export interface Permit {
 }
 
 export interface NearestAsset {
-  id: string;
+  id: number;
   name: string;
   type: string;
-  criticality: number; // 1 to 5, 5 = most critical (provisional scale)
+  criticality: number | null; // 1 to 5, 5 = most critical (provisional scale); null = unknown
   distance_m: number;
   location: LonLat; // contract addition: needed to draw the distance line
+}
+
+export interface Reviewer {
+  id: string;
+  name: string | null;
+}
+
+export type Role = 'admin' | 'analyst' | 'reviewer';
+
+/** The signed-in user, or a simulated one in sample-data mode. */
+export interface Viewer {
+  id: string;
+  role: Role;
+  label: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: Role;
+  status: string;
+}
+
+export interface HistoryEvent {
+  type: 'case_created' | 'decision_recorded' | 'recommendation_recomputed' | 'assignment_changed';
+  occurred_at: string;
+  actor_id: string | null;
+  from_status: CaseStatus | null;
+  to_status: CaseStatus;
+  details: Record<string, unknown>;
 }
 
 export interface Case {
@@ -74,27 +106,32 @@ export interface Case {
   nearest_asset: NearestAsset | null;
   before_image_id: number;
   after_image_id: number;
+  assigned_reviewer_id: string | null;
+  assigned_reviewer: Reviewer | null;
+  assignment_status: 'assigned' | 'unassigned';
   recommendation: Recommendation;
 }
+
+export type Geometry =
+  | { type: 'Point'; coordinates: LonLat }
+  | { type: 'Polygon'; coordinates: LonLat[][] }
+  | { type: 'MultiPolygon'; coordinates: LonLat[][][] };
 
 export interface Detection {
   id: string;
   before_image_id: number;
   after_image_id: number;
   observed_at: string;
-  geometry: { type: 'Point'; coordinates: LonLat };
+  geometry: Geometry;
   footprint: { type: 'Polygon'; coordinates: LonLat[][] } | null;
   origin_category: OriginCategory;
+  quality_level: QualityLevel;
+  quality_flags?: string[] | null;
+  evidence_quality?: Record<string, unknown> | null;
   confidence: number | null;
   model_version: string;
   change_type: ChangeType | null;
   area_m2: number | null;
-  evidence: {
-    cloud_cover_pct: number | null;
-    resolution_m: number | null;
-    alignment_quality: number | null;
-    quality_level: QualityLevel;
-  };
   forecast: { risk: number; window_days: number; uncertainty: number } | null;
 }
 
@@ -110,6 +147,7 @@ export interface CaseFilters {
   band?: Band;
   origin_category?: OriginCategory;
   permit_status?: PermitStatus;
+  assigned_to?: string; // 'unassigned', 'me' or a reviewer id
   q?: string;
 }
 
@@ -117,4 +155,40 @@ export interface DecisionBody {
   decision: DecisionType;
   chosen_action?: ActionId;
   notes?: string;
+}
+
+export interface DateRange {
+  from?: string; // YYYY-MM-DD, by observation date (UTC)
+  to?: string;
+}
+
+export interface MonitoringArea {
+  id: number;
+  name: string;
+  geometry: Geometry;
+}
+
+export interface Asset {
+  id: number;
+  monitoring_area_id: number;
+  asset_name: string;
+  asset_type: string;
+  criticality: number | null;
+  location: { type: string; coordinates: unknown };
+}
+
+export interface MapData {
+  areas: MonitoringArea[];
+  assets: Asset[];
+  detectionIds: string[];
+  forecasts: Record<string, NonNullable<Detection['forecast']>>;
+}
+
+export interface SatelliteImage {
+  id: number;
+  provider: string;
+  file_reference: string;
+  acquired_at: string;
+  width: number;
+  height: number;
 }

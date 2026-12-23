@@ -1,36 +1,77 @@
-# Infrastructure Intelligence Platform: frontend
+# Infrastructure Intelligence Platform: dashboard
 
-React + TypeScript + Vite + Leaflet. Put this folder at `frontend/` in the repository.
+React + TypeScript + Vite + Leaflet. This folder goes at `frontend/` in the repository.
 
-## Run it
+## Run it (sample data, no backend needed)
 
-    cd frontend
-    npm install
-    npm run dev        # http://localhost:5173
+1. Install Node.js (LTS) from https://nodejs.org.
+2. Open a terminal **in this folder** (the one that contains `package.json`).
+   On Windows: open the folder, click the address bar, type `cmd`, press Enter.
+3. `npm install`
+4. `npm run dev`
+5. Open http://localhost:5173 and leave the terminal open.
 
-It starts in **sample-data mode** (no backend needed). To use Sandy's API instead:
+Do not open `index.html` by double-clicking it: the page stays blank.
+In PowerShell, "running scripts is disabled" means: use Command Prompt (`cmd`) instead.
 
-    cp .env.example .env     # then set VITE_USE_MOCK=false
-    # start the backend on http://localhost:8000; the dev server proxies /api to it
+## Run it against the backend
 
-Other scripts: `npm run typecheck`, `npm run build`.
+Tested against the branch `docs/backend-database-architecture` (commit ce8b492).
+
+1. Start the backend on port 8000, with its database and `SECURITY_JWT_SECRET` set.
+2. In this folder, copy `.env.example` to `.env` and set `VITE_USE_MOCK=false`.
+3. `npm run dev` (restart it after any change to `.env`), then sign in with a backend account.
+
+The dev server forwards `/api` to `http://127.0.0.1:8000`; set `BACKEND_URL` to use another address.
+A deployed build needs its origin listed in the backend's `DASHBOARD_ORIGINS`.
+
+Accounts must exist with `status = active`. Cases are created when detections are posted.
+
+## Who can do what (enforced by the backend)
+
+| | Admin | Analyst | Reviewer |
+|---|---|---|---|
+| See cases | all | granted monitoring areas only | assigned to them only |
+| Assign a reviewer | yes | no | no |
+| Record a decision | yes | no | yes |
+| Recompute | yes | yes | no |
+| History | yes | no | yes |
+
+An admin grants an analyst an area with `PATCH /api/v1/monitoring-areas/{area_id}/access/{user_id}`
+and the body `{"active": true}`. Admins can do this on the Access page.
+
+In sample-data mode a **Viewing as** switch imitates these roles. It does not imitate area grants.
+
+## Waiting on the backend
+
+- Before/after pictures: the case page shows each image's details, and shows the picture once `file_reference`
+  is an `http(s)` address of a PNG, JPEG or WebP file.
+- Analyst access works by user ID. A way to list analysts and their current areas would replace typing the ID.
+- Permit comparison shows status, record reference and check date. The record's location, activity and dates
+  are not in the API.
+- Alerts are on screen only. There is no notification service.
+
+`/monitoring-areas`, `/infrastructure-assets`, `/detections` and `/images` currently answer without a login,
+which the backend team should review. The map date filter uses the observation date (UTC).
+
+## Pages
+
+| Address | Page | What it shows |
+|---|---|---|
+| `/` | Overview | counts by priority, status and permit status; top open cases |
+| `/cases` | Case queue | filters, priority table, small map |
+| `/cases/:id` | Case detail | evidence, location, recommendation, assignment, decision, history |
+| `/map` | Monitoring map | cases, area boundaries, assets, legend, date filter |
+| `/access` | Analyst access | admin grants or removes an area by analyst user ID |
+| `/history` | Historical cases | confirmed, dismissed and closed cases |
+
+## Checks
+
+    npm test        # unit and page tests (sample data)
+    npm run lint
+    npm run build
 
 ## Structure
 
-- `src/api/types.ts`: types that mirror the Week 3 API contract
-- `src/api/client.ts`: API client; also contains the in-memory mock backend
-- `src/api/mockData.ts`: five fictional sample cases (same as the Week 2 worked example)
-- `src/lib/labels.ts`: display wording (never "violation" or "illegal")
-- `src/pages/`: case queue and case detail screens
-- `src/components/`: priority/status pills and the two Leaflet maps
-
-## Differences from the Week 3 contract (to confirm with Sandy)
-
-1. A case also carries `point` ([lon, lat]) so the queue map can draw markers without loading every detection.
-2. `nearest_asset` also carries `location` ([lon, lat]) so the detail map can draw the distance line.
-3. `POST /cases/{id}/decision` is accepted from `ready_for_review` (opening the case is implicit), as well as `in_review` and `awaiting_verification`.
-4. In development the Vite proxy removes the need for CORS; a deployed build still needs CORS or a shared origin.
-
-## Not built yet
-
-Login and roles (Seif), the audit history view (Mohamed), the forecast map layer, real image previews.
+`src/api/` client (`live.ts` backend calls, `mock.ts` sample backend), types and sample data; `src/pages/` screens; `src/components/` maps and pills;
+`src/viewer.tsx` sign-in and current user; `src/lib/labels.ts` wording.

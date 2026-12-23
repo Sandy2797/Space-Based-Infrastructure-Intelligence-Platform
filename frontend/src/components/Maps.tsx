@@ -1,18 +1,18 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { toLatLng } from '../lib/geo';
 import type { Case, Detection, NearestAsset } from '../api/types';
 
-const BAND_COLOR = { high: '#b42318', medium: '#b54708', low: '#2f6f3e', none: '#475467' } as const;
+export const BAND_COLOR = { high: '#b42318', medium: '#b54708', low: '#2f6f3e', none: '#475467' } as const;
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '&copy; OpenStreetMap contributors';
-const toLatLng = ([lon, lat]: [number, number]): L.LatLngTuple => [lat, lon]; // GeoJSON is [lon, lat]
 
-function useMap(build: (map: L.Map) => void, deps: unknown[]) {
+export function useMap(build: (map: L.Map) => void, deps: unknown[]) {
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!el.current) return;
-    const map = L.map(el.current);
+    const map = L.map(el.current, { zoomAnimation: false }); // an animation can outlive the map and throw;
     L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(map);
     build(map);
     return () => {
@@ -44,22 +44,35 @@ export function OverviewMap({ cases, onSelect }: { cases: Case[]; onSelect: (id:
   return <div ref={el} className="map" role="region" aria-label="Map of cases" />;
 }
 
-export function DetailMap({ detection, asset }: { detection: Detection; asset: NearestAsset | null }) {
+export function DetailMap({
+  point,
+  detection,
+  asset,
+}: {
+  point: [number, number];
+  detection: Detection;
+  asset: NearestAsset | null;
+}) {
   const el = useMap(
     (map) => {
-      const here = toLatLng(detection.geometry.coordinates);
+      const here = toLatLng(point);
       const bounds = L.latLngBounds([here]);
-      if (detection.footprint) {
-        const ring = detection.footprint.coordinates[0].map(toLatLng);
+      // Draw the footprint if there is one, otherwise the geometry's own outline(s).
+      const g = detection.footprint ?? detection.geometry;
+      const rings =
+        g.type === 'Polygon' ? [g.coordinates[0]] : g.type === 'MultiPolygon' ? g.coordinates.map((p) => p[0]) : [];
+      rings.forEach((r) => {
+        const ring = r.map(toLatLng);
         L.polygon(ring, { color: '#0b5c5c', weight: 2, fillOpacity: 0.25 }).bindTooltip('Detected change').addTo(map);
         ring.forEach((p) => bounds.extend(p));
-      } else {
+      });
+      if (!rings.length) {
         L.circleMarker(here, { radius: 8, color: '#0b5c5c' }).bindTooltip('Detected change').addTo(map);
       }
       if (asset) {
         const a = toLatLng(asset.location);
         L.circleMarker(a, { radius: 8, color: '#1c2733', fillColor: '#fff', fillOpacity: 1, weight: 3 })
-          .bindTooltip(`${asset.name} (criticality ${asset.criticality}/5)`)
+          .bindTooltip(`${asset.name} (criticality ${asset.criticality ?? 'unknown'}${asset.criticality ? '/5' : ''})`)
           .addTo(map);
         L.polyline([here, a], { color: '#1c2733', weight: 2, dashArray: '4 4' })
           .bindTooltip(`${asset.distance_m} m`, { permanent: true })
@@ -68,7 +81,7 @@ export function DetailMap({ detection, asset }: { detection: Detection; asset: N
       }
       map.fitBounds(bounds.pad(0.6), { maxZoom: 17 });
     },
-    [detection, asset],
+    [point[0], point[1], detection, asset],
   );
   return <div ref={el} className="map map-detail" role="region" aria-label="Location of the detected change" />;
 }

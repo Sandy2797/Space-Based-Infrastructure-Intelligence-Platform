@@ -1,6 +1,4 @@
-import type {
-  ActionId, Band, CaseStatus, ChangeType, OriginCategory, PermitStatus, QualityLevel,
-} from '../api/types';
+import type { ActionId, Band, CaseStatus, ChangeType, OriginCategory, PermitStatus, QualityLevel } from '../api/types';
 
 export const ACTION_LABELS: Record<ActionId, string> = {
   A1: 'Request additional imagery',
@@ -45,7 +43,10 @@ export const PERMIT_SHORT: Record<PermitStatus, string> = {
 };
 
 export const QUALITY_LABELS: Record<QualityLevel, string> = {
-  good: 'Good', fair: 'Fair', poor: 'Weak', unknown: 'Unknown',
+  good: 'Good',
+  fair: 'Fair',
+  poor: 'Weak',
+  unknown: 'Unknown',
 };
 
 export const CHANGE_LABELS: Record<ChangeType, string> = {
@@ -57,5 +58,6 @@ export const CHANGE_LABELS: Record<ChangeType, string> = {
 
 export const BAND_LABELS: Record<Band, string> = { high: 'High', medium: 'Medium', low: 'Low' };
 
-export const pct = (v: number | null) => (v == null ? 'Unknown' : `${Math.round(v * 100)}%`);
-export const fmtDate = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+export const pct = (v: number | null) => (v == null ? 'Unavailable' : `${Math.round(v * 100)}%`);
+export const fmtDate = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
