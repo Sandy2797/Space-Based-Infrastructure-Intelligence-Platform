@@ -109,13 +109,15 @@ def test_reviewer_scope_and_reassignment(case_id, account):
                        json={"decision": "dismiss"}).status_code == 404
 
 
-def test_authenticated_actors_and_audit(case_id, account, caplog):
+def test_authenticated_actors_and_audit(case_id, account, caplog, monitoring_area):
     admin_id, admin = account("admin")
     analyst_id, analyst = account("analyst")
     reviewer_id, reviewer = account("reviewer")
     url = f"{CASES}/{case_id}"
     change = {"reviewer_id": reviewer_id}
     decision = {"decision": "dismiss", "reviewer_id": admin_id}
+    grant = f"/api/v1/monitoring-areas/{monitoring_area}/access/{analyst_id}"
+    assert client.patch(grant, headers=admin, json={"active": True}).status_code == 200
     assert client.get(url, headers=analyst).status_code == 200
     assert client.get(url + "/history", headers=analyst).status_code == 403
     assert client.post(url + "/decision", headers=analyst, json=decision).status_code == 403
@@ -138,3 +140,73 @@ def test_authenticated_actors_and_audit(case_id, account, caplog):
         ("assignment_changed", admin_id),
         ("decision_recorded", reviewer_id),
     ]
+
+
+def test_area_scope(case_id, two_monitoring_areas, account, isolated_database, caplog):
+    from app.models.area_access import AreaAccessDB
+    from app.models.satellite_image import SatelliteImageDB
+
+    area, other = two_monitoring_areas
+    actor, admin = account("admin")
+    uid, analyst = account("analyst")
+    _, outsider = account("analyst")
+    rid, reviewer = account("reviewer")
+    root = "/api/v1/monitoring-areas"
+    grant = f"{root}/{area}/access/{uid}"
+    url = f"{CASES}/{case_id}"
+
+    def change(headers, active=True, path=grant):
+        return client.patch(path, headers=headers, json={"active": active})
+
+    for headers, code in [({}, 401), (analyst, 403), (reviewer, 403)]:
+        assert change(headers).status_code == code
+    assert change(admin, path=f"{root}/{area}/access/{rid}").status_code == 409
+    assert client.patch(grant, headers=admin, json={
+        "active": True, "granted_by_id": uid,
+    }).status_code == 422
+    assert change(admin, path=f"{root}/{other}/access/{uid}").json()["changed"]
+    assert client.get(url, headers=analyst).status_code == 404
+    assert client.post(url + "/recompute", headers=analyst).status_code == 404
+    page = client.get(CASES, headers=analyst, params={"q": case_id, "limit": 1}).json()
+    assert page["total"] == 0 and page["items"] == []
+
+    with caplog.at_level(logging.INFO, logger="security.audit"):
+        assert change(admin).json()["changed"]
+        assert not change(admin).json()["changed"]
+        with Session(isolated_database) as db:
+            row = db.get(AreaAccessDB, (uid, area))
+            assert row.granted_by_id == actor and row.granted_at
+        assert client.get(CASES, headers=analyst).json()["total"] == 1
+        assert client.get(url, headers=outsider).status_code == 404
+        assert client.get(url, headers=reviewer).status_code == 404
+        detail = client.get(url, headers=analyst).json()
+        # Even grants in both areas cannot authorize an inconsistent image pair.
+        with Session(isolated_database) as db:
+            image = db.get(SatelliteImageDB, detail["after_image_id"])
+            image.monitoring_area_id = other
+            db.commit()
+            assert client.get(url, headers=analyst).status_code == 404
+            image.monitoring_area_id = area
+            db.commit()
+        assert change(admin, False).json()["changed"]
+        assert not change(admin, False).json()["changed"]
+    events = [json.loads(r.message) for r in caplog.records if r.name == "security.audit"]
+    assert [e["event_type"] for e in events] == ["area.access_granted", "area.access_revoked"]
+    assert all(e["actor_id"] == actor and e["user_id"] == uid for e in events)
+    assert client.get(url, headers=analyst).status_code == 404
+    assert client.post(url + "/recompute", headers=analyst).status_code == 404
+    assert client.get(CASES, headers=analyst).json()["total"] == 0
+    assert client.get(url, headers=admin).status_code == 200
+
+
+def test_suspended_analyst_can_be_revoked(account, monitoring_area, isolated_database):
+    _, admin = account("admin")
+    uid, analyst = account("analyst")
+    path = f"/api/v1/monitoring-areas/{monitoring_area}/access/{uid}"
+    assert client.patch(path, headers=admin, json={"active": True}).status_code == 200
+    with Session(isolated_database) as db:
+        db.get(UserDB, uid).status = "suspended"
+        db.commit()
+    assert client.get(CASES, headers=analyst).status_code == 401
+    assert client.patch(path, headers=admin, json={"active": False}).json()["changed"]
+    assert client.patch(path, headers=admin, json={"active": True}).status_code == 409

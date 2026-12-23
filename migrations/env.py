@@ -12,6 +12,7 @@ import app.models.detection
 import app.models.infrastructure_asset
 import app.models.case
 import app.models.user
+import app.models.area_access
 
 
 config = context.config

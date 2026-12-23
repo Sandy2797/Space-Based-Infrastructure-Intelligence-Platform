@@ -5,7 +5,10 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from shapely.geometry import shape
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
+
+from app.models.area_access import AreaAccessDB
+from app.models.satellite_image import SatelliteImageDB
 
 from app.db.database import get_db
 from app.db.spatial import from_storage
@@ -44,12 +47,29 @@ NEXT_STATUS = {
 }
 
 
+def _analyst_detection_ids(user_id: str):
+    before = aliased(SatelliteImageDB)
+    after = aliased(SatelliteImageDB)
+    return (
+        select(DetectionDB.id)
+        .join(before, before.id == DetectionDB.before_image_id)
+        .join(after, after.id == DetectionDB.after_image_id)
+        .join(AreaAccessDB, AreaAccessDB.monitoring_area_id == before.monitoring_area_id)
+        .where(
+            before.monitoring_area_id == after.monitoring_area_id,
+            AreaAccessDB.user_id == user_id,
+        )
+    )
+
+
 def _case_for_action(
     db: Session, user: UserDB, case_id: str, action: CaseAction, *, lock: bool = False
 ) -> CaseDB:
     query = select(CaseDB).where(CaseDB.id == case_id)
     if user.role == Role.REVIEWER:
         query = query.where(CaseDB.assigned_reviewer_id == user.id)
+    elif user.role == Role.ANALYST:
+        query = query.where(CaseDB.detection_id.in_(_analyst_detection_ids(user.id)))
     if lock:
         query = query.with_for_update()
     case = db.scalar(query)
@@ -126,6 +146,8 @@ def list_cases(
     # Apply scope to both the count and the page, before optional filters.
     if user.role == Role.REVIEWER:
         filters.append(CaseDB.assigned_reviewer_id == user.id)
+    elif user.role == Role.ANALYST:
+        filters.append(CaseDB.detection_id.in_(_analyst_detection_ids(user.id)))
     if assigned_to == "me":
         assigned_to = user.id
     if status:
