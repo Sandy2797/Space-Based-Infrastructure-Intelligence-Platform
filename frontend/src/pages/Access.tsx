@@ -4,6 +4,8 @@ import { listAreas, setAreaAccess, USE_MOCK } from '../api/client';
 import type { MonitoringArea, Geometry } from '../api/types';
 import { useViewer } from '../viewer';
 import './administration.css';
+import { LiveInvitations } from './Invitations';
+import { LiveDirectory } from './Directory';
 import UserPreview from './UserPreview';
 
 function Boundary({ geometry }: { geometry: Geometry }) {
@@ -77,26 +79,45 @@ export default function Access() {
 }
 
 function AccessForm() {
-  const [users, setUsers] = useState(false);
+  const [tab, setTab] = useState('areas');
+  const live = !USE_MOCK && import.meta.env.VITE_INVITATIONS === 'true';
+  const dev = import.meta.env.DEV;
+  const directoryLive = !USE_MOCK && import.meta.env.VITE_EMPLOYEE_DIRECTORY === 'true';
   return (
     <article className="adm">
       <h1>Administration</h1>
-      {import.meta.env.DEV && (
-        <>
-          <div className="um-tabs" role="group" aria-label="Administration views">
-            <button aria-pressed={!users} onClick={() => setUsers(false)}>
-              Area access
+      {(dev || live || directoryLive) && (
+        <div className="um-tabs" role="group" aria-label="Administration views">
+          <button aria-pressed={tab === 'areas'} onClick={() => setTab('areas')}>
+            Area access
+          </button>
+          {(dev || live) && (
+            <button aria-pressed={tab === 'invites'} onClick={() => setTab('invites')}>
+              {live ? 'Invitations' : 'Invitations · Preview'}
             </button>
-            <button aria-pressed={users} onClick={() => setUsers(true)}>
+          )}
+          {(dev || directoryLive) && (
+            <button aria-pressed={tab === 'directory'} onClick={() => setTab('directory')}>
+              {directoryLive ? 'Employee directory' : 'Employee directory · Preview'}
+            </button>
+          )}
+          {dev && !directoryLive && (
+            <button aria-pressed={tab === 'users'} onClick={() => setTab('users')}>
               User management · Preview
             </button>
-          </div>
-          <div hidden={!users}>
-            <UserPreview />
-          </div>
-        </>
+          )}
+        </div>
       )}
-      {!users && <AreaAccess />}
+      {dev && (
+        <UserPreview
+          hidden={tab !== 'users' && (tab !== 'invites' || live) && (tab !== 'directory' || directoryLive)}
+          directory={tab === 'directory' && !directoryLive}
+          invitations={tab === 'invites' && !live}
+        />
+      )}
+      {directoryLive && tab === 'directory' && <LiveDirectory />}
+      {live && tab === 'invites' && <LiveInvitations />}
+      {tab === 'areas' && <AreaAccess />}
     </article>
   );
 }

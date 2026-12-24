@@ -6,6 +6,7 @@ export function pageTitle(path: string) {
     '/cases': 'Case queue',
     '/history': 'History and reports',
     '/map': 'GIS map',
+    '/profile': 'My profile',
     '/access': 'Administration',
   };
   return (path.startsWith('/cases/') ? 'Case details' : (titles[path] ?? 'Page not found')) + ' · ' + platform;

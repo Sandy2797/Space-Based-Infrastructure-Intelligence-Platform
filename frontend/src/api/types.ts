@@ -70,6 +70,7 @@ export type Role = 'admin' | 'analyst' | 'reviewer';
 
 /** The signed-in user, or a simulated one in sample-data mode. */
 export interface Viewer {
+  email?: string;
   id: string;
   role: Role;
   label: string;

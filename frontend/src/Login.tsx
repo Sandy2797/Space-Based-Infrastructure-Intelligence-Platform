@@ -1,5 +1,5 @@
 import { useState, useRef, type FormEvent } from 'react';
-import { login } from './api/client';
+import { login, requestPasswordReset } from './api/client';
 import type { User } from './api/types';
 import logo from './assets/Logo.webp';
 import './login.css';
@@ -41,9 +41,13 @@ export default function Login({ notice, onSignedIn }: { notice: string | null; o
   const [help, setHelp] = useState(false);
   const [visible, setVisible] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [sent, setSent] = useState(false);
+  const recoveryEnabled =
+    import.meta.env.VITE_USE_MOCK === 'false' && import.meta.env.VITE_PASSWORD_RECOVERY === 'true';
   const title = useRef<HTMLHeadingElement>(null);
   function switchView() {
     setHelp(!help);
+    setSent(false);
     setPassword('');
     setVisible(false);
     setError(null);
@@ -56,6 +60,20 @@ export default function Login({ notice, onSignedIn }: { notice: string | null; o
       setFeedback('Copied. Send the request to your administrator.');
     } catch {
       setFeedback('Select the text above and copy it manually.');
+    }
+  }
+  async function recover(e: FormEvent) {
+    e.preventDefault();
+    if (!recoveryEnabled || busy || sent) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await requestPasswordReset(email);
+      setSent(true);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
   async function submit(e: FormEvent) {
@@ -85,16 +103,47 @@ export default function Login({ notice, onSignedIn }: { notice: string | null; o
         </h1>
         {help ? (
           <div className="orbit-help">
-            <p>
-              Send this request to your platform administrator through your usual team channel. Never include your
-              password.
-            </p>
-            <blockquote>{request}</blockquote>
-            <button className="orbit-submit" type="button" onClick={copyRequest}>
-              Copy request
-            </button>
-            <p role="status">{feedback}</p>
-            <button type="button" className="orbit-link" onClick={switchView}>
+            {recoveryEnabled &&
+              (sent ? (
+                <p role="status">
+                  If an account is eligible, you’ll receive a password reset link by email. Check your spam folder too.
+                </p>
+              ) : (
+                <form onSubmit={recover}>
+                  <p className="orbit-sub">Enter your work email to request a reset link.</p>
+                  <label htmlFor="reset-email">Email address</label>
+                  <div className="orbit-field">
+                    <Icon name="mail" />
+                    <input
+                      id="reset-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      placeholder="you@example.com"
+                      value={email}
+                      disabled={busy}
+                      onChange={(event) => setEmail(event.target.value)}
+                    />
+                  </div>
+                  {error && <p role="alert">{error}</p>}
+                  <button className="orbit-submit" type="submit" disabled={busy}>
+                    {busy ? 'Requesting link…' : 'Send reset link'}
+                  </button>
+                </form>
+              ))}
+            <details open={!recoveryEnabled}>
+              <summary>Get help from your administrator</summary>
+              <p>
+                Send this request to your platform administrator through your usual team channel. Never include your
+                password.
+              </p>
+              <blockquote>{request}</blockquote>
+              <button className="orbit-submit" type="button" onClick={copyRequest}>
+                Copy request
+              </button>
+              <p role="status">{feedback}</p>
+            </details>
+            <button type="button" className="orbit-link" disabled={busy} onClick={switchView}>
               Back to sign in
             </button>
           </div>

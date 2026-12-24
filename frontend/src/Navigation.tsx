@@ -76,32 +76,39 @@ export default function Navigation() {
         </button>
         <div id="sb-profile" className="sb-profile">
           {USE_MOCK ? (
-            <label>
-              Viewing as
-              <select
-                value={viewer.label}
-                onChange={(e) => setViewer(MOCK_VIEWERS.find((v) => v.label === e.target.value) ?? MOCK_VIEWERS[0])}
-              >
-                {MOCK_VIEWERS.map((v) => (
-                  <option key={v.id}>{v.label}</option>
-                ))}
-              </select>
-            </label>
+            <>
+              <NavLink className="sb-account" to="/profile" onClick={close}>
+                My profile
+              </NavLink>
+              <label>
+                Viewing as
+                <select
+                  value={viewer.label}
+                  onChange={(e) => setViewer(MOCK_VIEWERS.find((v) => v.label === e.target.value) ?? MOCK_VIEWERS[0])}
+                >
+                  {MOCK_VIEWERS.map((v) => (
+                    <option key={v.id}>{v.label}</option>
+                  ))}
+                </select>
+              </label>
+            </>
           ) : (
             <>
-              <span className="sb-avatar" aria-hidden="true">
-                {viewer.label
-                  .trim()
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((x) => x[0])
-                  .join('')
-                  .toUpperCase()}
-              </span>
-              <div className="sb-identity">
-                <strong title={viewer.label}>{viewer.label}</strong>
-                <span>{viewer.role === 'admin' ? 'Administrator' : viewer.role}</span>
-              </div>
+              <NavLink className="sb-account" to="/profile" onClick={close} aria-label="My profile" title="My profile">
+                <span className="sb-avatar" aria-hidden="true">
+                  {viewer.label
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((x) => x[0])
+                    .join('')
+                    .toUpperCase()}
+                </span>
+                <div className="sb-identity">
+                  <strong title={viewer.label}>{viewer.label}</strong>
+                  <span>{viewer.role === 'admin' ? 'Administrator' : viewer.role}</span>
+                </div>
+              </NavLink>
               <button type="button" onClick={signOut}>
                 <Icon d="M10 3H3v18h7M9 12h12m-5-5 5 5-5 5" />
                 Sign out

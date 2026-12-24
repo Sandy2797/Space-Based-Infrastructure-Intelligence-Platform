@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { Directory } from './Directory';
+import { Invitations, type Entry } from './Invitations';
 import ActivationPreview from './ActivationPreview';
 import ConfirmAction from '../components/ConfirmAction';
 import './userPreview.css';
@@ -25,7 +27,29 @@ const messages: Record<Action, string> = {
   Suspend: 'Mark this sample account as suspended. No sessions or case assignments will change.',
   Reactivate: 'Return this sample account to active status.',
 };
-export default function UserPreview() {
+export default function UserPreview({
+  invitations = false,
+  directory = false,
+  hidden = false,
+}: {
+  invitations?: boolean;
+  directory?: boolean;
+  hidden?: boolean;
+}) {
+  const [archive, setArchive] = useState<Entry[]>([]);
+  function saveHistory(person: Person, status: 'accepted' | 'revoked') {
+    setArchive((old) => [
+      {
+        id: 'closed-' + old.length,
+        full_name: person.name,
+        email: person.email,
+        role: person.role === 'Reviewer' ? 'reviewer' : 'analyst',
+        status,
+        at: now,
+      },
+      ...old,
+    ]);
+  }
   const [accounts, setAccounts] = useState(initial);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [events, setEvents] = useState<string[]>([]);
@@ -53,7 +77,8 @@ export default function UserPreview() {
     const email = String(form.get('email')).trim().toLowerCase();
     if (!name) return setError('Enter a full name.');
     if (!/^[^@\s]+@example\.com$/.test(email)) return setError('Use a fictional address ending in @example.com.');
-    if (entries.some((p) => p.email === email)) return setError('This email already has an account or invitation.');
+    if (email === 'admin@example.com' || entries.some((p) => p.email === email))
+      return setError('This email already has an account or invitation.');
     setError('');
     setChange({ action: 'Create invitation', person: { name, email, role } });
   }
@@ -69,8 +94,10 @@ export default function UserPreview() {
       setInvites([{ ...person, expires: now + ttl }, ...rest]);
       setEditing(false);
       setRole('Analyst');
-    } else if (action === 'Revoke') setInvites(rest);
-    else
+    } else if (action === 'Revoke') {
+      saveHistory(person, 'revoked');
+      setInvites(rest);
+    } else
       setAccounts(
         accounts.map((p) => (p.email === email ? { ...p, status: action === 'Suspend' ? 'Suspended' : 'Active' } : p)),
       );
@@ -83,6 +110,7 @@ export default function UserPreview() {
     if (!preview || preview.stage !== 'pending' || !invites.includes(preview.person) || preview.person.expires <= now)
       return;
     const { name, email, role } = preview.person;
+    saveHistory(preview.person, 'accepted');
     setInvites(invites.filter((i) => i !== preview.person));
     setAccounts([{ name, email, role, status: 'Active' }, ...accounts]);
     setEvents(['Sample activation · ' + email + ' · ' + new Date(now).toLocaleString(), ...events]);
@@ -90,6 +118,90 @@ export default function UserPreview() {
     setFilter('All');
     setPreview({ ...preview, stage: 'success' });
   }
+  if (hidden) return null;
+  if (directory)
+    return (
+      <Directory
+        preview
+        currentId="sample-admin"
+        users={[
+          {
+            id: 'sample-admin',
+            full_name: 'Demo Administrator',
+            email: 'admin@example.com',
+            role: 'admin',
+            status: 'active',
+          },
+          ...accounts.map((a) => ({
+            id: a.email,
+            full_name: a.name,
+            email: a.email,
+            role: a.role === 'Analyst' ? ('analyst' as const) : ('reviewer' as const),
+            status: a.status.toLowerCase(),
+          })),
+        ]}
+        onChange={async (user, status) => {
+          setAccounts((previous) =>
+            previous.map((a) =>
+              a.email === user.id ? { ...a, status: status === 'active' ? 'Active' : 'Suspended' } : a,
+            ),
+          );
+          setEvents((previous) => [
+            (status === 'active' ? 'Reactivate' : 'Suspend') +
+              ' · ' +
+              user.email +
+              ' · ' +
+              new Date(now).toLocaleString(),
+            ...previous,
+          ]);
+          setFilter('All');
+          setQuery('');
+        }}
+      />
+    );
+  if (invitations)
+    return (
+      <>
+        {preview && (
+          <ActivationPreview invitations {...preview} onClose={() => setPreview(null)} onActivate={activate} />
+        )}
+        <Invitations
+          openSample={(email) => {
+            const person = invites.find((i) => i.email === email);
+            if (person) setPreview({ person, stage: person.expires <= now ? 'expired' : 'pending' });
+          }}
+          entries={[
+            ...invites.map((i): Entry => ({
+              id: i.email,
+              full_name: i.name,
+              email: i.email,
+              role: i.role === 'Reviewer' ? 'reviewer' : 'analyst',
+              status: i.expires <= now ? 'expired' : 'pending',
+              at: i.expires,
+            })),
+            ...archive,
+          ]}
+          taken={['admin@example.com', ...accounts.map((a) => a.email)]}
+          advance={() => setNow(now + ttl)}
+          onSave={async ({ action, person }) => {
+            const p: Person = {
+              email: person.email,
+              name: person.full_name,
+              role: person.role === 'analyst' ? 'Analyst' : 'Reviewer',
+            };
+            const rest = invites.filter((i) => i.email !== p.email);
+            if (action === 'revoke') {
+              saveHistory(p, 'revoked');
+              setInvites(rest);
+            } else setInvites([{ ...p, expires: now + ttl }, ...rest]);
+            setEvents([action + ' · ' + p.email + ' · ' + new Date(now).toLocaleString(), ...events]);
+            setFilter('All');
+            setQuery('');
+            setEditing(false);
+          }}
+        />
+      </>
+    );
   return (
     <div className="um">
       <div className="um-note">

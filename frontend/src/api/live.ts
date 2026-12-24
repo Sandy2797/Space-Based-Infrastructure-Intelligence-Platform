@@ -79,6 +79,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         : res.statusText;
     throw new ApiError(res.status, detail || fallback);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -148,3 +149,105 @@ export const setAreaAccess = (areaId: number, userId: string, active: boolean) =
     method: 'PATCH',
     body: JSON.stringify({ active }),
   });
+
+// Public endpoint. Never attach the current session or forward server details.
+export async function requestPasswordReset(email: string): Promise<void> {
+  const offline = 'Cannot reach password recovery. Try again later or contact your administrator.';
+  let response: Response;
+  try {
+    response = await fetch(BASE.replace(/\/+$/, '') + '/auth/forgot-password', {
+      method: 'POST',
+      credentials: 'omit',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim() }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    throw new Error(offline);
+  }
+  if (response.status === 429) throw new Error('Too many requests. Please wait before trying again.');
+  if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error(offline);
+}
+
+export async function resetPassword(token: string, password: string, confirmation: string) {
+  const response = await fetch(BASE.replace(/\/+$/, '') + '/auth/reset-password', {
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, password, password_confirmation: confirmation }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if ([400, 410].includes(response.status)) return 'invalid';
+  if (response.status === 422) return 'validation';
+  if (response.status === 429) return 'limited';
+  if (response.status === 204 || (response.status === 200 && response.headers.get('content-type')?.includes('application/json'))) {
+    logout();
+    return 'done';
+  }
+  throw new Error('Reset unavailable');
+}
+
+export async function changePassword(current: string, next: string, confirmation: string) {
+  if (!token) throw new ApiError(401, 'Sign in again.');
+  const session = token;
+  const result = await fetch(BASE.replace(/\/+$/, '') + '/auth/change-password', {
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+    headers: { Authorization: 'Bearer ' + session, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current_password: current, password: next, password_confirmation: confirmation }),
+  });
+  if (token !== session) throw new ApiError(401, 'Session changed.');
+  if (result.status === 204 || (result.status === 200 && result.headers.get('content-type')?.includes('application/json'))) {
+    logout();
+    return;
+  }
+  throw new ApiError(result.status, 'Could not confirm password change.');
+}
+
+// Invitation responses are refreshed from the list after each mutation.
+export const listInvitations = () => request<unknown>('/admin/invitations');
+export async function saveInvitation(
+  action: 'create' | 'resend' | 'revoke',
+  person: { full_name: string; email: string; role: 'analyst' | 'reviewer' },
+  id?: string,
+) {
+  const base = '/admin/invitations';
+  if (action === 'create') {
+    const { full_name, email, role } = person;
+    await request(base, { method: 'POST', body: JSON.stringify({ full_name, email, role }) });
+  } else {
+    if (!id || !/^[\w-]+$/.test(id)) throw new Error('Invalid invitation ID');
+    await request(base + '/' + id + (action === 'resend' ? '/resend' : ''), {
+      method: action === 'resend' ? 'POST' : 'DELETE',
+    });
+  }
+}
+
+export async function acceptInvitation(token: string, password: string, confirmation: string) {
+  const response = await fetch(BASE.replace(/\/+$/, '') + '/auth/accept-invitation', {
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, password, password_confirmation: confirmation }),
+  });
+  if (response.status === 204 || ([200, 201].includes(response.status) && response.headers.get('content-type')?.includes('application/json'))) return 'success';
+  if ([400, 409, 410].includes(response.status)) return 'invalid';
+  if (response.status === 429) return 'limited';
+  if (response.status === 422) return 'validation';
+  throw new Error('Activation unavailable');
+}
+
+export const listEmployees = () => request<unknown>('/admin/users');
+export async function setEmployeeStatus(id: string, status: 'active' | 'suspended') {
+  if (!/^[\w-]+$/.test(id)) throw new Error('Invalid employee ID');
+  await request<unknown>('/admin/users/' + id + '/status', {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}

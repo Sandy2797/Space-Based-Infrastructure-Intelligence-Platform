@@ -9,16 +9,25 @@ type Props = {
   stage: 'pending' | 'expired' | 'success';
   onActivate: () => void;
   onClose: () => void;
+  invitations?: boolean;
 };
 
-function SampleFields({ onActivate }: Pick<Props, 'onActivate'>) {
+export function ActivationFields({
+  onActivate,
+  sample = true,
+  busy = false,
+}: {
+  onActivate: (password: string, confirmation: string) => void;
+  sample?: boolean;
+  busy?: boolean;
+}) {
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
   const [show, setShow] = useState(false);
   const [showAgain, setShowAgain] = useState(false);
   const longEnough = Array.from(first).length >= 16 && !!first.trim();
   const match = !!second && first === second;
-  const ready = longEnough && match;
+  const ready = longEnough && match && !busy;
   const fill = () => {
     setFirst('Sample-Orbit-2026');
     setSecond('Sample-Orbit-2026');
@@ -27,20 +36,23 @@ function SampleFields({ onActivate }: Pick<Props, 'onActivate'>) {
     <>
       <div className="act-line">
         <label htmlFor="act-first">Create password</label>
-        <button type="button" onClick={fill}>
-          Fill sample
-        </button>
+        {sample && (
+          <button type="button" onClick={fill}>
+            Fill sample
+          </button>
+        )}
       </div>
       <div className="orbit-field">
         <input
           id="act-first"
           type={show ? 'text' : 'password'}
-          autoComplete="off"
+          readOnly={busy}
+          autoComplete={sample ? 'off' : 'new-password'}
           spellCheck={false}
           value={first}
           onChange={(e) => setFirst(e.target.value)}
           aria-describedby="act-length"
-          placeholder="Test password only"
+          placeholder={sample ? 'Test password only' : 'New password'}
         />
         <button
           type="button"
@@ -59,16 +71,17 @@ function SampleFields({ onActivate }: Pick<Props, 'onActivate'>) {
         <input
           id="act-second"
           type={showAgain ? 'text' : 'password'}
-          autoComplete="off"
+          readOnly={busy}
+          autoComplete={sample ? 'off' : 'new-password'}
           spellCheck={false}
           value={second}
           onChange={(e) => setSecond(e.target.value)}
           aria-describedby="act-match"
           aria-invalid={!!second && !match}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && ready && !e.nativeEvent.isComposing) onActivate();
+            if (e.key === 'Enter' && ready && !e.nativeEvent.isComposing) onActivate(first, second);
           }}
-          placeholder="Repeat test password"
+          placeholder={sample ? 'Repeat test password' : 'Repeat new password'}
         />
         <button
           type="button"
@@ -82,14 +95,14 @@ function SampleFields({ onActivate }: Pick<Props, 'onActivate'>) {
       <p id="act-match" aria-live="polite" className={match ? 'act-ok' : second ? 'act-error' : ''}>
         {match ? '✓ Passwords match' : second ? 'Passwords do not match.' : 'Both entries must match.'}
       </p>
-      <button type="button" className="orbit-submit" disabled={!ready} onClick={onActivate}>
-        Activate sample account
+      <button type="button" className="orbit-submit" disabled={!ready} onClick={() => onActivate(first, second)}>
+        {busy ? 'Activating…' : sample ? 'Activate sample account' : 'Activate account'}
       </button>
     </>
   );
 }
 
-export default function ActivationPreview({ person, stage, onActivate, onClose }: Props) {
+export default function ActivationPreview({ person, stage, onActivate, onClose, invitations }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -144,17 +157,21 @@ export default function ActivationPreview({ person, stage, onActivate, onClose }
               <p className="act-note">
                 Use fictional values only. Choose <strong>Fill sample</strong> to try this without a real password.
               </p>
-              <SampleFields onActivate={onActivate} />
+              <ActivationFields onActivate={onActivate} />
             </>
           ) : (
             <p className="act-note">
               {stage === 'expired'
-                ? 'The 24-hour window has closed. Return to User management and select Resend to try a new invitation.'
+                ? 'The 24-hour window has closed. Select Resend to try a new invitation.'
                 : 'The directory now shows this sample account as active. The test password was discarded. Live sign-in is unavailable for preview accounts.'}
             </p>
           )}
           <button type="button" className={stage === 'pending' ? 'orbit-link' : 'orbit-submit'} onClick={onClose}>
-            {stage === 'pending' ? 'Cancel activation' : 'Back to user management'}
+            {stage === 'pending'
+              ? 'Cancel activation'
+              : invitations
+                ? 'Back to invitations'
+                : 'Back to user management'}
           </button>
         </section>
       </div>

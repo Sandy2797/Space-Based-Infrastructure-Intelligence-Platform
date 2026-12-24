@@ -253,3 +253,16 @@
     margin-bottom: 6px;
   }
 }
+
+.orbit-help form .orbit-submit {
+  margin-top: 20px;
+}
+.orbit-help summary {
+  cursor: pointer;
+  color: #006478;
+  font-weight: 650;
+  padding: 14px 0;
+}
+.orbit-help details {
+  margin-top: 14px;
+}

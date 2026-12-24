@@ -7,6 +7,7 @@ import Overview from './pages/Overview';
 import MapPage from './pages/MapPage';
 import History from './pages/History';
 import Access from './pages/Access';
+import Profile from './pages/Profile';
 import Navigation from './Navigation';
 import { useViewer } from './viewer';
 
@@ -27,6 +28,7 @@ export default function App() {
       <Navigation />
       <main id="workspace" tabIndex={-1} className="page">
         <Routes>
+          <Route path="/profile" element={<Profile key={viewer.id} />} />
           <Route path="/" element={<Overview />} />
           <Route path="/cases" element={<CaseQueue key={search} />} />
           <Route path="/map" element={<MapPage />} />

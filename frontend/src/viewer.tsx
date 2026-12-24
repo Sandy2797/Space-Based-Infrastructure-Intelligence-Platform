@@ -18,7 +18,7 @@ interface ViewerState {
 }
 
 const ViewerContext = createContext<ViewerState>({ viewer: MOCK_VIEWERS[0], setViewer: () => {}, signOut: () => {} });
-const fromUser = (u: User): Viewer => ({ id: u.id, role: u.role, label: u.full_name || u.email });
+const fromUser = (u: User): Viewer => ({ id: u.id, role: u.role, email: u.email, label: u.full_name || u.email });
 
 /** Live mode shows the sign-in form in place of the page, so the address is kept for afterwards. */
 export function ViewerProvider({ children }: { children: ReactNode }) {
