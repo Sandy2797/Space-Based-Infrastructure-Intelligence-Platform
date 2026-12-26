@@ -154,6 +154,8 @@ def exercise(engine):
     from app.models.permit import PermitCheckDB, PermitRecordDB, PermitSourceVersionDB
     from app.models.satellite_image import SatelliteImageDB
     from app.services.permit_service import append_check
+    from app.services.case_service import PermitSearch, recompute_case
+    from app.models.user import UserDB
 
     now = datetime.now(timezone.utc)
     polygon = box(31, 30, 31.01, 30.01)
@@ -215,6 +217,28 @@ def exercise(engine):
         require([r.status for r in rows] == [
             "matched", "matched", "insufficient_data", "no_record"
         ], "Unexpected stored history")
+    search = PermitSearch("covered", lambda case, version: (case, version) == ("case", "covered"))
+    with Session(engine, autoflush=False) as db, db.begin():
+        actor = UserDB(email="test@example.com", role="admin", status="active",
+                       hashed_password="unused")
+        db.add(actor)
+        db.flush()
+        actor_id = actor.id
+        recompute_case(db, db.get(CaseDB, "case"), actor_id=actor_id, search=search)
+    with Session(engine, autoflush=False) as db, db.begin():
+        case = db.get(CaseDB, "case")
+        require(case.permit_status == "matched" and case.priority_score is None and
+                case.recommendation["status"] == "needs_more_information",
+                "Missing confidence lost the match or produced a ranking")
+        db.get(DetectionDB, "test").confidence = 0.9
+        recompute_case(db, case, actor_id=actor_id, search=search)
+    with Session(engine) as db:
+        case = db.get(CaseDB, "case")
+        require(case.recommendation["permit_status"] == case.permit_status == "matched"
+                and case.priority_score is not None
+                and db.get(PermitCheckDB, ("case", 6)).status == "matched",
+                "Case, check and ranking disagree")
+    say("PASS: case and NBVE consistency with and without confidence")
     say("PASS: concurrent checks, spatial boundaries, empty search and persisted history")
 
 

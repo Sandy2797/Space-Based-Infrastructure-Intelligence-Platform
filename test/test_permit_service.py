@@ -10,10 +10,11 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
-from app.models.case import CaseDB
+from app.models.case import CaseDB, CaseEventDB
+from app.models.user import UserDB
 from app.models.detection import DetectionDB
 from app.models.permit import PermitCheckDB, PermitRecordDB, PermitSourceVersionDB
-from app.services import permit_service as service
+from app.services import case_service, permit_service as service
 
 DATA = json.loads(Path(__file__).with_name("permit_scenarios.json").read_text())
 RECORDS = {r["id"]: r for r in DATA["records"]}
@@ -133,3 +134,74 @@ def test_revoke_and_recheck_without_autoflush(isolated_database, case_id):
         assert [row.attempt_no for row in db.scalars(
             select(PermitCheckDB).order_by(PermitCheckDB.attempt_no)
         )] == [1, 2, 3]
+
+
+def _actor(db):
+    user = UserDB(email="admin@example.com", role="admin", status="active",
+                  hashed_password="unused")
+    db.add(user)
+    db.flush()
+    return user.id
+
+
+def _search():
+    return case_service.PermitSearch("v1", lambda c, v: v == "v1")
+
+
+@pytest.mark.parametrize("changes,expected", [
+    ({}, "matched"),
+    ({"record_ids": ["S3"]}, "mismatch"),
+    ({"record_ids": []}, "no_record"),
+    ({"coverage_complete": False}, "insufficient_data"),
+])
+def test_case_recompute_and_recheck(isolated_database, case_id, changes, expected):
+    with Session(isolated_database, autoflush=False) as db:
+        seed(db, case_id, {"confidence": 0.9}, changes)
+        case = db.get(CaseDB, case_id)
+        actor_id = _actor(db)
+        case.status = "in_review"
+        case_service.recompute_case(db, case, actor_id=actor_id, search=_search())
+        db.commit()
+        assert case.status == "in_review"
+        assert case.permit_status == case.recommendation["permit_status"] == expected
+        assert db.get(PermitCheckDB, (case_id, 1)).status == expected
+        assert "private" not in json.dumps(case.recommendation)
+        previous = case.recommendation
+        case_service.recompute_case(db, case, actor_id=actor_id)
+        db.commit()
+        assert case.permit_status == case.recommendation["permit_status"] == "insufficient_data"
+        assert db.get(PermitCheckDB, (case_id, 2)).reason == "missing_source"
+        assert db.get(PermitCheckDB, (case_id, 1)).status == expected
+        assert any(e.details["previous_recommendation"] == previous
+                   for e in db.scalars(select(CaseEventDB)))
+
+
+def test_check_survives_missing_confidence_at_creation(isolated_database, case_id):
+    with Session(isolated_database, autoflush=False) as db:
+        det = seed(db, case_id, {"confidence": None}, {})
+        db.delete(db.get(CaseDB, case_id))
+        db.flush()
+        case = case_service.create_case(db, det, search=_search())
+        db.commit()
+        assert case.recommendation["status"] == "needs_more_information"
+        assert case.priority_score is None and case.band is None
+        assert case.permit_status == db.get(PermitCheckDB, (case.id, 1)).status == "matched"
+
+
+def test_check_and_case_rollback_together(isolated_database, case_id, monkeypatch):
+    with Session(isolated_database, autoflush=False) as db:
+        seed(db, case_id, {"confidence": 0.9}, {})
+        actor_id = _actor(db)
+        db.commit()
+        case = db.get(CaseDB, case_id)
+        prior = (case.permit_status, case.recommendation)
+        def fail_ranking(*args, **kwargs):
+            assert db.get(PermitCheckDB, (case_id, 1)).status == "matched"
+            raise RuntimeError("ranking failed")
+        monkeypatch.setattr(case_service, "evaluate", fail_ranking)
+        with pytest.raises(RuntimeError, match="ranking failed"):
+            case_service.recompute_case(db, case, actor_id=actor_id, search=_search())
+        db.rollback()
+        assert db.get(PermitCheckDB, (case_id, 1)) is None
+        assert (case.permit_status, case.recommendation) == prior
+        assert db.scalar(select(func.count()).select_from(CaseEventDB)) == 0
