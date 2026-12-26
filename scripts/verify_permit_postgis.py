@@ -157,6 +157,8 @@ def exercise(engine):
     from app.services.case_service import PermitSearch, recompute_case
     from app.models.user import UserDB
 
+    # Synthetic approvals in the disposable runner process only.
+    os.environ["PERMIT_APPROVED_VERSION_IDS"] = "covered,edge,empty"
     now = datetime.now(timezone.utc)
     polygon = box(31, 30, 31.01, 30.01)
     with Session(engine) as db, db.begin():
@@ -244,6 +246,25 @@ def exercise(engine):
                 and summary.permit.checked_at == db.get(PermitCheckDB, ("case", 6)).checked_at
                 and summary.permit.checked_at is not None,
                 "Case permit summary did not reflect the latest stored attempt")
+        from app.models.case import CaseEventDB
+        events = db.scalars(select(CaseEventDB).where(
+            CaseEventDB.event_type == "permit_check"
+        )).all()
+        require(sorted(e.details["attempt"] for e in events) == list(range(1, 7)),
+                "Missing audit attempts")
+        require(sum(e.actor_id == actor_id for e in events) == 2, "Missing audit actor")
+        os.environ.pop("PERMIT_APPROVED_VERSION_IDS")
+        revoked = _single_response(db, case, db.get(UserDB, actor_id))
+        require(revoked.permit.status == "insufficient_data" and revoked.permit.checked_at is None,
+                "Revocation failed")
+        os.environ["PERMIT_APPROVED_VERSION_IDS"] = "covered"
+        db.get(PermitSourceVersionDB, "covered").fresh_until = now - timedelta(seconds=1)
+        db.flush()
+        expired = _single_response(db, case, db.get(UserDB, actor_id))
+        require(expired.recommendation.status == "needs_more_information"
+                and expired.permit.status == "insufficient_data", "Expiry failed")
+        db.rollback()
+    say("PASS: source approval, expiry, revocation and transactional audit")
     say("PASS: stored case permit summary, timestamp and reference redaction")
     say("PASS: case and NBVE consistency with and without confidence")
     say("PASS: concurrent checks, spatial boundaries, empty search and persisted history")

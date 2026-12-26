@@ -28,6 +28,9 @@ from app.schemas.case import (
     HistoryEvent,
 )
 from app.services.case_service import recompute_case
+from app.services.permit_policy import (
+    historical_details, withheld_expression, withheld_recommendation,
+)
 from app.schemas.nbve import Band, OriginCategory, PermitStatus
 
 from security.audit.events import (
@@ -103,12 +106,16 @@ def _latest_checked_at():
 
 
 def _single_response(db: Session, case: CaseDB, user: UserDB) -> CaseResponse:
-    checked = db.scalar(select(_latest_checked_at()).select_from(CaseDB).where(CaseDB.id == case.id))
-    return to_case_response(db, case, db.get(DetectionDB, case.detection_id), user, checked)
+    checked, withheld = db.execute(
+        select(_latest_checked_at(), withheld_expression())
+        .select_from(CaseDB).where(CaseDB.id == case.id)
+    ).one()
+    return to_case_response(db, case, db.get(DetectionDB, case.detection_id), user, checked, withheld)
 
 
 def to_case_response(
     db: Session, case: CaseDB, detection: DetectionDB, user: UserDB, checked: datetime | None,
+    withheld: bool,
 ) -> CaseResponse:
     if not can_perform_case_action(
         user.role, CaseAction.VIEW_PERMIT_STATUS, is_assigned=case.assigned_reviewer_id == user.id
@@ -130,14 +137,17 @@ def to_case_response(
     return CaseResponse(
         id=case.id,
         detection_id=case.detection_id,
-        status=case.status,
+        status="needs_more_information" if withheld and case.status not in FINAL else case.status,
         created_at=_as_utc(case.created_at),
         updated_at=_as_utc(case.updated_at),
         origin_category=detection.origin_category,
         confidence=detection.confidence,
         change_type=detection.change_type,
         point=(point.x, point.y),
-        permit=CasePermit(status=case.permit_status, checked_at=_as_utc(checked) if checked else None),
+        permit=CasePermit(
+            status="insufficient_data" if withheld else case.permit_status,
+            checked_at=_as_utc(checked) if checked and not withheld else None,
+        ),
         nearest_asset=case.nearest_asset,
         before_image_id=detection.before_image_id,
         after_image_id=detection.after_image_id,
@@ -148,7 +158,7 @@ def to_case_response(
             else None
         ),
         assignment_status="assigned" if reviewer else "unassigned",
-        recommendation=case.recommendation,
+        recommendation=withheld_recommendation(case.recommendation) if withheld else case.recommendation,
     )
 
 
@@ -166,6 +176,11 @@ def list_cases(
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),
 ):
+    withheld = withheld_expression()
+    visible_status = sql_case(
+        (withheld & CaseDB.status.not_in(FINAL), "needs_more_information"), else_=CaseDB.status)
+    visible_permit = sql_case((withheld, "insufficient_data"), else_=CaseDB.permit_status)
+    visible_priority = sql_case((~withheld, CaseDB.priority_score))
     filters = []
     # Apply scope to both the count and the page, before optional filters.
     if user.role == Role.REVIEWER:
@@ -175,13 +190,13 @@ def list_cases(
     if assigned_to == "me":
         assigned_to = user.id
     if status:
-        filters.append(CaseDB.status == status)
+        filters.append(visible_status == status)
     if band:
-        filters.append(CaseDB.band == band)
+        filters.append((~withheld) & (CaseDB.band == band))
     if origin_category:
         filters.append(DetectionDB.origin_category == origin_category)
     if permit_status:
-        filters.append(CaseDB.permit_status == permit_status)
+        filters.append(visible_permit == permit_status)
     if assigned_to == "unassigned":
         filters.append(CaseDB.assigned_reviewer_id.is_(None))
     elif assigned_to:
@@ -197,12 +212,12 @@ def list_cases(
         .where(*filters)
     )
     rows = db.execute(
-        select(CaseDB, DetectionDB, _latest_checked_at())
+        select(CaseDB, DetectionDB, _latest_checked_at(), withheld)
         .join(DetectionDB, joined)
         .where(*filters)
         .order_by(
-            CaseDB.priority_score.is_(None),
-            CaseDB.priority_score.desc(),
+            visible_priority.is_(None),
+            visible_priority.desc(),
             CaseDB.created_at.desc(),
             CaseDB.id,
         )
@@ -211,7 +226,8 @@ def list_cases(
     ).all()
 
     return CasePage(
-        items=[to_case_response(db, case, det, user, checked) for case, det, checked in rows],
+        items=[to_case_response(db, case, det, user, checked, hidden)
+               for case, det, checked, hidden in rows],
         total=total,
         limit=limit,
         offset=offset,
@@ -243,6 +259,9 @@ def decide_case(
             status_code=409,
             detail=f"A case with status '{case.status}' cannot be decided",
         )
+
+    if db.scalar(select(withheld_expression()).select_from(CaseDB).where(CaseDB.id == case.id)):
+        raise HTTPException(status_code=409, detail="Recompute the case before making a decision.")
 
     chosen_action = None
     if body.decision == "choose_action":
@@ -370,12 +389,12 @@ def get_case_history(
             actor_id=item.reviewer_id,
             from_status=item.from_status,
             to_status=item.to_status,
-            details={
+            details=historical_details({
                 "decision": item.decision,
                 "chosen_action": item.chosen_action,
                 "notes": item.notes,
                 "recommendation": item.recommendation_snapshot,
-            },
+            }),
         )
         for item in db.scalars(
             select(CaseDecisionDB).where(CaseDecisionDB.case_id == case.id)
@@ -388,10 +407,12 @@ def get_case_history(
             actor_id=item.actor_id,
             from_status=item.from_status,
             to_status=item.to_status,
-            details=item.details,
+            details=historical_details(item.details),
         )
         for item in db.scalars(
-            select(CaseEventDB).where(CaseEventDB.case_id == case.id)
+            select(CaseEventDB).where(
+                CaseEventDB.case_id == case.id, CaseEventDB.event_type != "permit_check"
+            )
         )
     ]
     events.sort(key=lambda event: event.occurred_at)

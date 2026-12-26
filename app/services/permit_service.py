@@ -2,6 +2,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from geoalchemy2.shape import from_shape
@@ -12,7 +13,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.db.spatial import from_storage
-from app.models.case import CaseDB
+from app.models.case import CaseDB, CaseEventDB
+from app.services.permit_policy import approved_versions
 from app.models.detection import DetectionDB
 from app.models.permit import PermitCheckDB, PermitRecordDB, PermitSourceVersionDB
 
@@ -131,7 +133,8 @@ def _search(db, source, detection, footprint, now):
 
 
 def append_check(db: Session, case_id: str, *, version_id: str | None = None,
-                 may_search: Callable[[str, str], bool] | None = None) -> PermitCheckDB:
+                 may_search: Callable[[str, str], bool] | None = None,
+                 actor_id: str | None = None) -> PermitCheckDB:
     """Caller authorizes case access and owns commit/rollback. Policy must cover
     the entire version for this case, including all record classifications.
     """
@@ -148,7 +151,8 @@ def append_check(db: Session, case_id: str, *, version_id: str | None = None,
     if not isinstance(outcome, Result):
         if not version_id:
             outcome = Result("missing_source")
-        elif may_search is None or may_search(case_id, version_id) is not True:
+        elif (version_id not in approved_versions() or may_search is None
+              or may_search(case_id, version_id) is not True):
             outcome = Result("not_authorized")
         else:
             checked = datetime.now(timezone.utc)
@@ -178,5 +182,16 @@ def append_check(db: Session, case_id: str, *, version_id: str | None = None,
         status=outcome.status, reason=outcome.reason, rule_version="permit-v1",
     )
     db.add(check)
+    # Internal event is committed or rolled back with the attempt. No reference,
+    # geometry, raw input, source ID or exception text enters its payload.
+    db.add(CaseEventDB(
+        id=str(uuid4()), case_id=case_id, actor_id=actor_id,
+        occurred_at=now, event_type="permit_check", from_status=case.status,
+        to_status=case.status, details={
+            "attempt": check.attempt_no, "reason": check.reason,
+            "status": check.status, "rule": check.rule_version,
+            "attempted": checked is not None,
+        },
+    ))
     db.flush()
     return check

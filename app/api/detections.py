@@ -10,7 +10,7 @@ from shapely import transform as transform_shape
 from sqlalchemy import cast, func, select
 from sqlalchemy.orm import Session
 
-from app.api.cases import _case_for_action
+from app.api.cases import _case_for_action, _single_response
 from app.models.case import CaseDB
 from app.models.user import UserDB
 from security.authorization.case_access import CaseAction
@@ -259,7 +259,7 @@ def get_detection_recommendation(
         if case_id is None:
             raise HTTPException(status_code=404, detail="Case not found")
         case = _case_for_action(db, user, case_id, CaseAction.VIEW_PERMIT_STATUS)
-        return case.recommendation
+        return _single_response(db, case, user).recommendation
     if "authorization" in request.headers:
         raise HTTPException(status_code=401, detail="Invalid or expired authentication credentials.",
                             headers={"WWW-Authenticate": "Bearer"})

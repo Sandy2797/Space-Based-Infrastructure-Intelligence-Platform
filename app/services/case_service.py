@@ -200,7 +200,7 @@ def recompute_case(
     if search is not None or db.scalar(
         select(PermitCheckDB.attempt_no).where(PermitCheckDB.case_id == case.id).limit(1)
     ) is not None:
-        check = append_check(db, case.id,
+        check = append_check(db, case.id, actor_id=actor_id,
                              version_id=search.version_id if search else None,
                              may_search=search.may_search if search else None)
     values = _case_values(db, db.get(DetectionDB, case.detection_id), check)

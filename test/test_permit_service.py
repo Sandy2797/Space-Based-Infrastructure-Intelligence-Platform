@@ -20,6 +20,11 @@ DATA = json.loads(Path(__file__).with_name("permit_scenarios.json").read_text())
 RECORDS = {r["id"]: r for r in DATA["records"]}
 
 
+@pytest.fixture(autouse=True)
+def approve_synthetic_versions(monkeypatch):
+    monkeypatch.setenv("PERMIT_APPROVED_VERSION_IDS", "v1,absent")
+
+
 def multi(polygon):
     return {"type": "MultiPolygon", "coordinates": [polygon["coordinates"]]}
 
@@ -172,7 +177,7 @@ def test_case_recompute_and_recheck(isolated_database, case_id, changes, expecte
         assert case.permit_status == case.recommendation["permit_status"] == "insufficient_data"
         assert db.get(PermitCheckDB, (case_id, 2)).reason == "missing_source"
         assert db.get(PermitCheckDB, (case_id, 1)).status == expected
-        assert any(e.details["previous_recommendation"] == previous
+        assert any(e.details.get("previous_recommendation") == previous
                    for e in db.scalars(select(CaseEventDB)))
 
 
@@ -205,3 +210,88 @@ def test_check_and_case_rollback_together(isolated_database, case_id, monkeypatc
         assert db.get(PermitCheckDB, (case_id, 1)) is None
         assert (case.permit_status, case.recommendation) == prior
         assert db.scalar(select(func.count()).select_from(CaseEventDB)) == 0
+
+
+@pytest.mark.parametrize("config", [None, "", "*", "v1,*", "v1,", "V1", "v10"])
+def test_source_deny_by_default(isolated_database, case_id, monkeypatch, config):
+    if config is None:
+        monkeypatch.delenv("PERMIT_APPROVED_VERSION_IDS")
+    else:
+        monkeypatch.setenv("PERMIT_APPROVED_VERSION_IDS", config)
+    with Session(isolated_database) as db:
+        seed(db, case_id, {}, {})
+        result = service.append_check(db, case_id, version_id="v1",
+                                      may_search=lambda *_: pytest.fail("unapproved version"))
+        assert result.reason == "not_authorized" and result.checked_at is None
+        db.commit()
+        audit = db.scalars(select(CaseEventDB)).one()
+        assert audit.event_type == "permit_check"
+        assert audit.details["attempted"] is False and audit.details["reason"] == "not_authorized"
+
+
+@pytest.mark.parametrize("reason", ["expired", "revoked", "incomplete", "superseded"])
+@pytest.mark.parametrize("record_ids,stored", [
+    (["S1"], "matched"), (["S3"], "mismatch"), ([], "no_record"),
+])
+def test_withhold_snapshot(isolated_database, case_id, monkeypatch, reason, record_ids, stored):
+    import secrets
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from security.authentication.token import create_access_token
+
+    key = secrets.token_urlsafe(48)
+    monkeypatch.setenv("SECURITY_JWT_SECRET", key)
+    with Session(isolated_database) as db:
+        det = seed(db, case_id, {"confidence": 0.9}, {"record_ids": record_ids})
+        case = db.get(CaseDB, case_id)
+        actor = _actor(db)
+        case_service.recompute_case(db, case, actor_id=actor, search=_search())
+        db.commit()
+        band = case.band
+        url = f"/api/v1/detections/{det.id}/recommendation"
+        audit = db.scalars(select(CaseEventDB).where(CaseEventDB.event_type == "permit_check")).one()
+        assert audit.actor_id == actor
+        assert audit.details == dict(attempt=1, reason={
+            "matched": "compatible", "mismatch": "date_conflict",
+            "no_record": "complete_no_intersection",
+        }[stored], status=stored,
+                                     rule="permit-v1", attempted=True)
+
+    root = "/api/v1/cases"
+    detail = f"{root}/{case_id}"
+    client = TestClient(app, headers={"Authorization": "Bearer " + create_access_token(actor, key)})
+    assert client.get(root + f"?permit_status={stored}").json()["total"] == 1
+    assert client.get(detail).json()["permit"]["status"] == stored
+    assert client.get(url).json()["permit_status"] == stored
+    if reason == "revoked":
+        monkeypatch.delenv("PERMIT_APPROVED_VERSION_IDS")
+    else:
+        with Session(isolated_database) as db:
+            source = db.get(PermitSourceVersionDB, "v1")
+            if reason == "expired":
+                source.fresh_until = datetime.now(timezone.utc) - timedelta(seconds=5)
+            elif reason == "incomplete":
+                source.is_complete = False
+            else:
+                run_check(db, case_id, False)
+            db.commit()
+
+    item = client.get(detail).json()
+    assert item["permit"] == dict(status="insufficient_data", record_ref=None, checked_at=None)
+    assert item["status"] == "needs_more_information"
+    assert item["recommendation"]["missing"] == ["current_permit_verification"]
+    assert client.get(url).json() == item["recommendation"]
+    assert client.get(root + f"?permit_status={stored}").json()["total"] == 0
+    assert client.get(root + "?band=" + band).json()["total"] == 0
+    page = client.get(root + "?status=needs_more_information&permit_status=insufficient_data")
+    assert page.json()["items"] == [item]
+    response = client.post(detail + "/decision", json={"decision": "dismiss"})
+    assert response.status_code == 409
+    history = client.get(detail + "/history")
+    assert history.status_code == 200
+    assert stored not in history.text and "permit_check" not in history.text
+    with Session(isolated_database) as db:
+        assert db.get(CaseDB, case_id).permit_status == stored
+        assert db.get(PermitCheckDB, (case_id, 1)).status == stored
+        assert db.scalar(select(func.count()).select_from(PermitCheckDB)) == (
+            2 if reason == "superseded" else 1)
