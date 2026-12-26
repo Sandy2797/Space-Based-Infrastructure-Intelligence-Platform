@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from geoalchemy2 import Geography
 from pyproj import CRS, Transformer
 from shapely.geometry import shape
@@ -10,6 +10,11 @@ from shapely import transform as transform_shape
 from sqlalchemy import cast, func, select
 from sqlalchemy.orm import Session
 
+from app.api.cases import _case_for_action
+from app.models.case import CaseDB
+from app.models.user import UserDB
+from security.authorization.case_access import CaseAction
+from security.dependencies import get_optional_current_user
 from app.db.database import get_db
 from app.db.spatial import from_storage, to_storage
 from app.models.monitoring_area import MonitoringAreaDB
@@ -242,8 +247,24 @@ def create_detection(
 )
 def get_detection_recommendation(
     detection_id: str,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
+    user: UserDB | None = Depends(get_optional_current_user),
 ):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
+    if user is not None:
+        case_id = db.scalar(select(CaseDB.id).where(CaseDB.detection_id == detection_id))
+        if case_id is None:
+            raise HTTPException(status_code=404, detail="Case not found")
+        case = _case_for_action(db, user, case_id, CaseAction.VIEW_PERMIT_STATUS)
+        return case.recommendation
+    if "authorization" in request.headers:
+        raise HTTPException(status_code=401, detail="Invalid or expired authentication credentials.",
+                            headers={"WWW-Authenticate": "Bearer"})
+
+    # Existing anonymous preview never reads a case, permit result or stored ranking.
     detection = db.get(DetectionDB, detection_id)
 
     if detection is None:

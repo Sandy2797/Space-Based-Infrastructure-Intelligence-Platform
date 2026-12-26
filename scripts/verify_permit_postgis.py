@@ -238,6 +238,13 @@ def exercise(engine):
                 and case.priority_score is not None
                 and db.get(PermitCheckDB, ("case", 6)).status == "matched",
                 "Case, check and ranking disagree")
+        from app.api.cases import _single_response
+        summary = _single_response(db, case, db.get(UserDB, actor_id))
+        require(summary.permit.status == "matched" and summary.permit.record_ref is None
+                and summary.permit.checked_at == db.get(PermitCheckDB, ("case", 6)).checked_at
+                and summary.permit.checked_at is not None,
+                "Case permit summary did not reflect the latest stored attempt")
+    say("PASS: stored case permit summary, timestamp and reference redaction")
     say("PASS: case and NBVE consistency with and without confidence")
     say("PASS: concurrent checks, spatial boundaries, empty search and persisted history")
 
