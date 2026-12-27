@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from hashlib import sha256
 
 from sqlalchemy import select, update
-from sqlalchemy.orm import Session
 
 from app.db.database import SessionLocal
 from app.models.password_reset import PasswordResetTokenDB
@@ -49,12 +48,19 @@ def process_password_reset_request(email: str, allowed: bool) -> None:
             # rule that a delivered link always refers to a committed token.
             db.commit()
 
-            settings = load_security_settings()
-            delivered = send_password_reset_email(
-                recipient=normalized_email,
-                token=issued.token,
-                settings=settings,
-            )
+            try:
+                settings = load_security_settings()
+                delivered = send_password_reset_email(
+                    recipient=normalized_email,
+                    token=issued.token,
+                    settings=settings,
+                )
+            except Exception as exc:
+                logger.error(
+                    "Password reset email delivery failed (%s).",
+                    type(exc).__name__,
+                )
+                delivered = False
             if delivered:
                 return
 
