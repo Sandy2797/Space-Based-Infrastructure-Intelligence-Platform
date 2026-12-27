@@ -14,6 +14,11 @@
   normalized email and twenty per client IP in a rolling fifteen-minute window.
 - Rate-limit identifiers are HMAC-SHA256 digests; raw email addresses and IP
   addresses are not persisted in the rate-limit table.
+- Concurrent PostgreSQL requests serialize per email/IP bucket using
+  transaction-scoped advisory locks acquired in deterministic order. SQLite
+  serializes the check through its first write in the transaction. PostgreSQL
+  uses the default READ COMMITTED isolation so a request waiting on a lock sees
+  the preceding request's committed attempt rows.
 - SMTP delivery uses configured TLS/SSL settings and never logs the reset token.
 - If email delivery fails, the newly issued token is revoked.
 - The request endpoint is `POST /api/v1/auth/password-reset/request`.
