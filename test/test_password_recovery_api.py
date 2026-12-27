@@ -160,7 +160,7 @@ def test_smtp_mailer_requires_config_and_never_logs_raw_token(monkeypatch, caplo
     from security.config import SecuritySettings
 
     settings = SecuritySettings(
-        SECURITY_JWT_SECRET=secrets.token_urlsafe(48),
+        jwt_secret=secrets.token_urlsafe(48),
     )
     assert real_send_email(
         recipient="person@example.com",
