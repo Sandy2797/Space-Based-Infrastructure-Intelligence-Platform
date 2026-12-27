@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, String
+from sqlalchemy import CheckConstraint, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.db.database import Base
@@ -27,6 +27,7 @@ class UserDB(Base):
             name="ck_users_status",
         ),
         CheckConstraint("email = lower(email)", name="ck_users_email_lower"),
+        CheckConstraint("token_version >= 0", name="ck_users_token_version_nonnegative"),
     )
 
     id: Mapped[str] = mapped_column(
@@ -47,7 +48,7 @@ class UserDB(Base):
         default="inactive",
         server_default="inactive",
     )
-    created_at: Mapped[datetime] = mapped_column(
+    # Incrementing this value invalidates every previously issued access token.\n    token_version: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default="0"\n    )\n    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
     updated_at: Mapped[datetime] = mapped_column(
