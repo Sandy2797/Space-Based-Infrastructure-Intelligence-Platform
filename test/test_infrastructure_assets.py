@@ -1,4 +1,5 @@
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -367,24 +368,56 @@ def test_create_asset_returns_criticality():
     assert response.json()["criticality"] == 5
 
 
-def test_reject_asset_without_criticality():
-    area_id = create_monitoring_area()
+@pytest.mark.parametrize("omit", [True, False])
+def test_unknown_criticality_round_trip(omit):
+    data = sample_asset(create_monitoring_area())
+    data["criticality"] = None
+    if omit:
+        del data["criticality"]
+    response = client.post("/api/v1/infrastructure-assets", json=data)
+    assert response.status_code == 201
+    assert response.json()["criticality"] is None
+    saved = client.get(f"/api/v1/infrastructure-assets/{response.json()['id']}")
+    assert saved.json()["criticality"] is None
 
-    data = sample_asset(area_id)
-    data.pop("criticality")
 
-    response = client.post(
-        "/api/v1/infrastructure-assets",
-        json=data,
-    )
+def test_duplicate_preserves_original_and_accepts_distinct_sites():
+    url = "/api/v1/infrastructure-assets"
+    data = sample_asset(create_monitoring_area())
+    data.update(asset_name="École  Alpha", criticality=None)
+    original = client.post(url, json=data)
+    assert original.status_code == 201
+    repeat = dict(data, asset_name="  E\u0301COLE alpha ", asset_type=" BUILDING ", criticality=5)
+    assert client.post(url, json=repeat).status_code == 409
+    assert client.get(url).json() == [original.json()]
+    for change in [
+        {"location": {"type": "Point", "coordinates": [31.051, 30.05]}},
+        {"asset_type": "library"},
+        {"asset_name": "Another school"},
+        {"monitoring_area_id": create_monitoring_area()},
+    ]:
+        assert client.post(url, json={**data, **change}).status_code == 201
 
-    assert response.status_code == 422
+
+def test_same_polygon_with_reversed_ring_conflicts():
+    url = "/api/v1/infrastructure-assets"
+    ring = [[31.02, 30.02], [31.07, 30.02], [31.03, 30.07], [31.02, 30.02]]
+    data = sample_asset(create_monitoring_area(), {"type": "Polygon", "coordinates": [ring]})
+    assert client.post(url, json=data).status_code == 201
+    ring.reverse()
+    assert client.post(url, json=data).status_code == 409
+
+
+@pytest.mark.parametrize("coords", [[31.05, 30.05, 2], [31.0], [], [None, 30]])
+def test_asset_invalid_point(coords):
+    data = sample_asset(create_monitoring_area(), {"type": "Point", "coordinates": coords})
+    assert client.post("/api/v1/infrastructure-assets", json=data).status_code == 422
 
 
 def test_reject_asset_with_invalid_criticality():
     area_id = create_monitoring_area()
 
-    for invalid_value in (0, 6):
+    for invalid_value in (0, 6, True, False, 2.5, "3", 3.0):
         data = sample_asset(area_id)
         data["criticality"] = invalid_value
 

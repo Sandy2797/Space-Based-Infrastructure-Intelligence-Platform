@@ -63,7 +63,11 @@ Create request:
 
 Supported geometry types: Point, MultiPoint, LineString, MultiLineString, Polygon, and MultiPolygon. Geometry is validated, transformed to EPSG:4326, and must be completely covered by the selected monitoring area. The request CRS is used for transformation; the current asset model stores the normalized geometry, not a separate original-source-CRS field.
 
-`criticality` is required when creating an asset: an integer from 1 to 5, where 5 is the most critical.
+Omit `criticality` or send JSON `null` when no rating is known. The API stores and returns null. A known rating must be a JSON integer from 1 to 5, where 5 is most critical. Strings, booleans, floating-point values and out-of-range scores return 422. Use 2D coordinates.
+
+The create endpoint returns 409 if the same area already contains an asset with matching name, type and topologically equal geometry after transformation to EPSG:4326. Name and type comparison uses Unicode NFC, case folding and collapsed whitespace. The original record remains unchanged even if the new score differs. Nearby points, renamed sites, distinct facilities on one campus and coordinates affected by rounding need separate source review. This check does not establish source identity or import approval.
+
+PostgreSQL creates through this endpoint lock the monitoring area until commit under the default READ COMMITTED isolation level. Direct database writes and parallel SQLite writers have no such guarantee. Run `python scripts/verify_asset_postgis.py` from the project root to exercise simultaneous registrations in an isolated container using the image from `space-infra-postgis`.
 
 The `bbox` query format is `west,south,east,north` in EPSG:4326. Bounds must be finite and geographically valid.
 
