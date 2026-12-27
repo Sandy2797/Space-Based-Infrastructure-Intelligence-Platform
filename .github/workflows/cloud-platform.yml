@@ -3,11 +3,15 @@ on:
   push:
     branches: [deploy/shared-platform-21k]
   pull_request:
-    branches: [deploy/shared-platform-21k]
+    paths: ["cloud/**", "frontend/**", "render.yaml", ".github/workflows/cloud-platform.yml"]
+    branches: [deploy/shared-platform-21k, feature/backend-assignment]
 permissions:
   contents: read
 jobs:
   hosted:
+    concurrency:
+      group: integration-${{ github.event.pull_request.head.sha || github.sha }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
