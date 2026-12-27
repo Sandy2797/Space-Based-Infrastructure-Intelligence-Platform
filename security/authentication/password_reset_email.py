@@ -15,10 +15,8 @@ def _build_reset_link(base_url: str, token: str) -> str:
     parts = urlsplit(base_url)
     if parts.scheme not in {"http", "https"} or not parts.netloc:
         raise ValueError("Password reset URL must be an absolute HTTP(S) URL.")
-    query = parts.query
-    token_parameter = urlencode({"token": token})
-    query = f"{query}&{token_parameter}" if query else token_parameter
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
+    fragment = urlencode({"token": token})
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, fragment))
 
 
 def send_password_reset_email(
