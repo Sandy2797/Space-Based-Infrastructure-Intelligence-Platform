@@ -3,6 +3,7 @@ from hashlib import sha256
 import secrets
 
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,6 +14,7 @@ from app.models.user import UserDB
 from security.authentication.password import hash_password
 from security.authentication.password_reset import PASSWORD_RESET_TTL, issue_password_reset_token
 from security.authentication.password_reset_email import send_password_reset_email as real_send_email
+from security.authentication.password_reset_rate_limit import _acquire_bucket_locks
 
 AUTH = "/api/v1/auth"
 client = TestClient(app)
@@ -205,3 +207,78 @@ def test_smtp_mailer_requires_config_and_never_logs_raw_token(monkeypatch, caplo
         settings=settings,
     ) is False
     assert "a-very-secret-reset-token" not in caplog.text
+
+
+
+def test_postgresql_rate_limit_locks_are_transaction_scoped_and_sorted():
+    class FakeDialect:
+        name = "postgresql"
+
+    class FakeBind:
+        dialect = FakeDialect()
+
+    class RecordingSession:
+        def __init__(self):
+            self.statements = []
+
+        def get_bind(self):
+            return FakeBind()
+
+        def execute(self, statement):
+            self.statements.append(statement)
+
+    db = RecordingSession()
+    hashes = [
+        "ffffffff00000000" + ("0" * 48),
+        "0000000100000000" + ("0" * 48),
+    ]
+
+    _acquire_bucket_locks(db, hashes)
+
+    assert len(db.statements) == 2
+    compiled = [statement.compile() for statement in db.statements]
+    assert all("pg_advisory_xact_lock" in str(item) for item in compiled)
+    lock_values = [
+        next(iter(item.params.values()))
+        for item in compiled
+    ]
+    expected = sorted(
+        int.from_bytes(bytes.fromhex(value[:16]), "big", signed=True)
+        for value in hashes
+    )
+    assert lock_values == expected
+
+
+def test_sqlite_rate_limit_locking_uses_first_write_transaction():
+    class FakeDialect:
+        name = "sqlite"
+
+    class FakeBind:
+        dialect = FakeDialect()
+
+    class RecordingSession:
+        def get_bind(self):
+            return FakeBind()
+
+        def execute(self, _statement):
+            raise AssertionError("SQLite locking must rely on the first write.")
+
+    _acquire_bucket_locks(
+        RecordingSession(),
+        ["a" * 64, "b" * 64],
+    )
+
+
+def test_rate_limit_rejects_unsupported_database_dialect():
+    class FakeDialect:
+        name = "mysql"
+
+    class FakeBind:
+        dialect = FakeDialect()
+
+    class RecordingSession:
+        def get_bind(self):
+            return FakeBind()
+
+    with pytest.raises(RuntimeError, match="does not support database dialect"):
+        _acquire_bucket_locks(RecordingSession(), ["a" * 64])
