@@ -48,7 +48,11 @@ class UserDB(Base):
         default="inactive",
         server_default="inactive",
     )
-    # Incrementing this value invalidates every previously issued access token.\n    token_version: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default="0"\n    )\n    created_at: Mapped[datetime] = mapped_column(
+    # Incrementing this value invalidates every previously issued access token.
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
     updated_at: Mapped[datetime] = mapped_column(
