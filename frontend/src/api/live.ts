@@ -251,3 +251,17 @@ export async function setEmployeeStatus(id: string, status: 'active' | 'suspende
     body: JSON.stringify({ status }),
   });
 }
+
+export function assetReviews() {
+  return request<unknown>('/asset-reviews/area-9', { cache: 'no-store' });
+}
+
+export function recordAssetReview(body: {
+  snapshot: string;
+  id: string;
+  previous: number;
+  status: 'Pending' | 'Held' | 'Excluded';
+  evidence: string;
+}) {
+  return request<unknown>('/asset-reviews/area-9/decisions', { method: 'POST', body: JSON.stringify(body) });
+}

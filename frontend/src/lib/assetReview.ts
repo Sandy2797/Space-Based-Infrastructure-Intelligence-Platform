@@ -9,7 +9,7 @@ export type Site = {
   note: string;
   warnings: string[];
 };
-export type Entry = { id: string; status: Status; evidence: string; reviewer: string; at: string };
+export type Entry = { revision?: number; id: string; status: Status; evidence: string; reviewer: string; at: string };
 export type Review = { format: 'area9-review-v1'; snapshot: string; asOf: string; sites: Site[]; history: Entry[] };
 
 function label(v: unknown): v is string {
