@@ -11,7 +11,7 @@ from app.models.password_reset import PasswordResetTokenDB
 from app.models.password_reset_rate_limit import PasswordResetRateLimitDB
 from app.models.user import UserDB
 from security.authentication.password import hash_password
-from security.authentication.password_reset import PASSWORD_RESET_TTL
+from security.authentication.password_reset import PASSWORD_RESET_TTL, issue_password_reset_token
 from security.authentication.password_reset_email import send_password_reset_email as real_send_email
 
 AUTH = "/api/v1/auth"
@@ -115,6 +115,43 @@ def test_email_failure_revokes_unsent_token(isolated_database, monkeypatch):
             )
         )
         assert row is not None and row.revoked_at is not None
+
+
+def test_failed_older_email_does_not_revoke_newer_reset_token(
+    isolated_database, monkeypatch
+):
+    monkeypatch.setenv("SECURITY_JWT_SECRET", secrets.token_urlsafe(48))
+    monkeypatch.setenv("SECURITY_PASSWORD_RESET_URL", "http://localhost:3000/reset-password")
+    user_id, email = _create_user(isolated_database)
+    newer_token_hashes = []
+
+    def fail_after_newer_request(*, recipient, token, settings):
+        # Simulate another request issuing a token while this email attempt fails.
+        with Session(isolated_database) as other_db:
+            newer = issue_password_reset_token(other_db, user_id)
+            assert newer is not None
+            newer_token_hashes.append(sha256(newer.token.encode("ascii")).hexdigest())
+            other_db.commit()
+        return False
+
+    monkeypatch.setattr(
+        "app.api.auth.send_password_reset_email",
+        fail_after_newer_request,
+    )
+
+    response = client.post(f"{AUTH}/password-reset/request", json={"email": email})
+    assert response.status_code == 202
+    assert len(newer_token_hashes) == 1
+
+    with Session(isolated_database) as db:
+        rows = db.scalars(
+            select(PasswordResetTokenDB).where(
+                PasswordResetTokenDB.user_id == user_id
+            )
+        ).all()
+        newer = next(row for row in rows if row.token_hash == newer_token_hashes[0])
+        assert newer.revoked_at is None
+        assert newer.used_at is None
 
 
 def test_email_bucket_rate_limit_is_shared_and_response_remains_generic(
