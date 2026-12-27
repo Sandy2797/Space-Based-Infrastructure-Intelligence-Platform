@@ -35,7 +35,7 @@ class PasswordResetRequestResponse(BaseModel):
 
 class PasswordResetConfirmRequest(BaseModel):
     token: str = Field(min_length=32, max_length=512)
-    new_password: str = Field(min_length=12, max_length=1024)
+    new_password: str = Field(min_length=16, max_length=1024)
 
 
 class PasswordResetConfirmResponse(BaseModel):
