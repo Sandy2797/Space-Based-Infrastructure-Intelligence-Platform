@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.password_reset import PasswordResetTokenDB
 from app.models.user import UserDB
-from security.authentication.password import hash_password
+from security.authentication.password import hash_password, verify_password
 from security.authentication.password_reset import (
     PASSWORD_RESET_TTL,
     consume_password_reset_token,
@@ -15,13 +15,13 @@ from security.authentication.password_reset import (
 )
 
 
-def _create_user(engine) -> str:
+def _create_user(engine, *, status="active") -> str:
     with Session(engine) as db:
         user = UserDB(
             email=f"{uuid4().hex}@example.com",
             hashed_password=hash_password("existing-test-password"),
             role="admin",
-            status="active",
+            status=status,
         )
         db.add(user)
         db.commit()
@@ -51,9 +51,11 @@ def test_issue_stores_only_digest_and_expires_after_30_minutes(isolated_database
         assert row.revoked_at is None
 
 
-def test_unknown_user_does_not_create_reset_token(isolated_database):
+def test_unknown_and_non_active_users_do_not_receive_reset_tokens(isolated_database):
+    suspended_id = _create_user(isolated_database, status="suspended")
     with Session(isolated_database) as db:
         assert issue_password_reset_token(db, str(uuid4())) is None
+        assert issue_password_reset_token(db, suspended_id) is None
         assert db.scalars(select(PasswordResetTokenDB)).all() == []
 
 
@@ -68,9 +70,12 @@ def test_issuing_new_token_revokes_previous_token(isolated_database):
         db.commit()
 
     with Session(isolated_database) as db:
-        first_user = consume_password_reset_token(db, first.token, now=now + timedelta(minutes=2))
-        assert first_user is None
-        second_user = consume_password_reset_token(db, second.token, now=now + timedelta(minutes=2))
+        assert consume_password_reset_token(
+            db, first.token, now=now + timedelta(minutes=2)
+        ) is None
+        second_user = consume_password_reset_token(
+            db, second.token, now=now + timedelta(minutes=2)
+        )
         assert second_user is not None
         assert second_user.id == user_id
         db.rollback()
@@ -95,7 +100,7 @@ def test_valid_token_is_single_use_and_transactional(isolated_database):
             db, issued.token, now=now + timedelta(minutes=6)
         ) is None
         stored = db.get(UserDB, user_id)
-        assert stored.hashed_password != "new-test-password"
+        assert verify_password("new-test-password", stored.hashed_password)
 
 
 def test_expired_token_is_rejected(isolated_database):
@@ -117,6 +122,20 @@ def test_invalid_malformed_and_non_ascii_tokens_are_rejected(isolated_database):
         assert consume_password_reset_token(db, "short") is None
         assert consume_password_reset_token(db, "é" * 40) is None
         assert consume_password_reset_token(db, "x" * 64) is None
+
+
+def test_suspended_account_cannot_consume_existing_reset_token(isolated_database):
+    user_id = _create_user(isolated_database)
+    with Session(isolated_database) as db:
+        issued = issue_password_reset_token(db, user_id)
+        db.commit()
+
+    with Session(isolated_database) as db:
+        db.get(UserDB, user_id).status = "suspended"
+        db.commit()
+
+    with Session(isolated_database) as db:
+        assert consume_password_reset_token(db, issued.token) is None
 
 
 def test_rollback_restores_token_for_atomic_password_change(isolated_database):

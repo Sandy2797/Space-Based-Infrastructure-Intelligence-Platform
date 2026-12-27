@@ -13,7 +13,7 @@ from hashlib import sha256
 import secrets
 from uuid import uuid4
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models.password_reset import PasswordResetTokenDB
@@ -52,13 +52,16 @@ def issue_password_reset_token(
     *,
     now: datetime | None = None,
 ) -> IssuedPasswordResetToken | None:
-    """Issue a new token and revoke older outstanding tokens for this user.
+    """Issue a token for an active account and revoke older outstanding tokens.
 
     The caller owns the transaction and must commit before dispatching the email.
-    Unknown users return None; the public API must not reveal that distinction.
+    Unknown and non-active users return None; the public API must not reveal that
+    distinction.
     """
-    user = db.get(UserDB, user_id)
-    if user is None:
+    user = db.scalar(
+        select(UserDB).where(UserDB.id == user_id).with_for_update()
+    )
+    if user is None or not user.can_authenticate:
         return None
 
     issued_at = _utc_now(now)
@@ -92,18 +95,19 @@ def consume_password_reset_token(
     *,
     now: datetime | None = None,
 ) -> UserDB | None:
-    """Atomically mark a valid token as used and return its account.
+    """Atomically mark a valid token as used and return its active account.
 
     This function does not commit. The caller must update the password hash,
     increment UserDB.token_version (once the shared migration is integrated),
-    revoke any other outstanding reset tokens, and commit all changes together.
-    Roll back the transaction if any part of the password change fails.
+    and commit all changes together. Roll back the transaction if any part of
+    the password change fails.
     """
     token_hash = _digest_token(token)
     if token_hash is None:
         return None
 
     consumed_at = _utc_now(now)
+    active_user_ids = select(UserDB.id).where(UserDB.status == "active")
     statement = (
         update(PasswordResetTokenDB)
         .where(
@@ -111,6 +115,7 @@ def consume_password_reset_token(
             PasswordResetTokenDB.used_at.is_(None),
             PasswordResetTokenDB.revoked_at.is_(None),
             PasswordResetTokenDB.expires_at > consumed_at,
+            PasswordResetTokenDB.user_id.in_(active_user_ids),
         )
         .values(used_at=consumed_at)
         .returning(PasswordResetTokenDB.user_id)

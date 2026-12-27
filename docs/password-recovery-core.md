@@ -10,6 +10,7 @@ the shared migration head and account token-version contract are integrated.
 - Only a SHA-256 digest is stored; the raw token is returned once to the caller
   so the API can place it in a reset link.
 - Tokens expire after 30 minutes.
+- Only active accounts can receive or consume reset tokens.
 - Issuing a replacement revokes all outstanding tokens for that account.
 - Consumption uses one conditional SQL UPDATE with RETURNING, so two concurrent
   requests cannot both successfully consume the same token.
