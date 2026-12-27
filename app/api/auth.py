@@ -1,13 +1,9 @@
 import logging
-from datetime import datetime, timezone
-from hashlib import sha256
-
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select, update
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.models.password_reset import PasswordResetTokenDB
 from app.models.user import UserDB
 from app.schemas.auth import (
     LoginRequest,
@@ -17,8 +13,7 @@ from app.schemas.auth import (
     UserSummary,
 )
 from security.authentication.password import verify_password
-from security.authentication.password_reset import issue_password_reset_token
-from security.authentication.password_reset_email import send_password_reset_email
+from security.authentication.password_reset_tasks import process_password_reset_request
 from security.authentication.password_reset_rate_limit import record_password_reset_attempt
 from security.authentication.token import create_access_token
 from security.config import load_security_settings
@@ -57,6 +52,7 @@ def login(body: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
 def request_password_reset(
     body: PasswordResetRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> PasswordResetRequestResponse:
     """Request a reset link without disclosing whether the account exists."""
@@ -70,35 +66,10 @@ def request_password_reset(
         email=email,
         client_ip=client_ip,
     )
-    user = db.scalar(select(UserDB).where(UserDB.email == email))
-    issued = None
-    if allowed and user is not None and user.can_authenticate:
-        issued = issue_password_reset_token(db, user.id)
-
-    # Commit rate-limit records and token state before any external SMTP operation.
+    # Keep the public request path independent of account existence. The
+    # account lookup, token creation, and SMTP delivery run after the response.
     db.commit()
-
-    if issued is not None:
-        delivered = send_password_reset_email(
-            recipient=email,
-            token=issued.token,
-            settings=settings,
-        )
-        if not delivered:
-            # Revoke only the token from this failed delivery attempt. A newer
-            # request may already have issued a different valid token.
-            issued_token_hash = sha256(issued.token.encode("ascii")).hexdigest()
-            db.execute(
-                update(PasswordResetTokenDB)
-                .where(
-                    PasswordResetTokenDB.user_id == user.id,
-                    PasswordResetTokenDB.token_hash == issued_token_hash,
-                    PasswordResetTokenDB.used_at.is_(None),
-                    PasswordResetTokenDB.revoked_at.is_(None),
-                )
-                .values(revoked_at=datetime.now(timezone.utc))
-            )
-            db.commit()
+    background_tasks.add_task(process_password_reset_request, email, allowed)
 
     return PasswordResetRequestResponse()
 
