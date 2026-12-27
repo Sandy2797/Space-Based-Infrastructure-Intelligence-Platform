@@ -40,7 +40,7 @@ def test_reset_request_returns_same_generic_response_for_known_and_unknown(
     monkeypatch.setenv("SECURITY_PASSWORD_RESET_URL", "http://localhost:3000/reset-password")
     sent = []
     monkeypatch.setattr(
-        "app.api.auth.send_password_reset_email",
+        "security.authentication.password_reset_tasks.send_password_reset_email",
         lambda **kwargs: sent.append(kwargs) or True,
     )
     _, email = _create_user(isolated_database)
@@ -66,7 +66,7 @@ def test_reset_request_stores_only_token_digest_and_sends_link(
     monkeypatch.setenv("SECURITY_PASSWORD_RESET_URL", "http://localhost:3000/reset-password")
     sent = []
     monkeypatch.setattr(
-        "app.api.auth.send_password_reset_email",
+        "security.authentication.password_reset_tasks.send_password_reset_email",
         lambda **kwargs: sent.append(kwargs) or True,
     )
     user_id, email = _create_user(isolated_database)
@@ -92,7 +92,7 @@ def test_inactive_account_does_not_receive_email(isolated_database, monkeypatch)
     monkeypatch.setenv("SECURITY_PASSWORD_RESET_URL", "http://localhost:3000/reset-password")
     sent = []
     monkeypatch.setattr(
-        "app.api.auth.send_password_reset_email",
+        "security.authentication.password_reset_tasks.send_password_reset_email",
         lambda **kwargs: sent.append(kwargs) or True,
     )
     _, email = _create_user(isolated_database, status="inactive")
@@ -105,7 +105,7 @@ def test_inactive_account_does_not_receive_email(isolated_database, monkeypatch)
 def test_email_failure_revokes_unsent_token(isolated_database, monkeypatch):
     monkeypatch.setenv("SECURITY_JWT_SECRET", secrets.token_urlsafe(48))
     monkeypatch.setenv("SECURITY_PASSWORD_RESET_URL", "http://localhost:3000/reset-password")
-    monkeypatch.setattr("app.api.auth.send_password_reset_email", lambda **kwargs: False)
+    monkeypatch.setattr("security.authentication.password_reset_tasks.send_password_reset_email", lambda **kwargs: False)
     user_id, email = _create_user(isolated_database)
 
     response = client.post(f"{AUTH}/password-reset/request", json={"email": email})
@@ -137,7 +137,7 @@ def test_failed_older_email_does_not_revoke_newer_reset_token(
         return False
 
     monkeypatch.setattr(
-        "app.api.auth.send_password_reset_email",
+        "security.authentication.password_reset_tasks.send_password_reset_email",
         fail_after_newer_request,
     )
 
@@ -163,7 +163,7 @@ def test_email_bucket_rate_limit_is_shared_and_response_remains_generic(
     monkeypatch.setenv("SECURITY_PASSWORD_RESET_URL", "http://localhost:3000/reset-password")
     sent = []
     monkeypatch.setattr(
-        "app.api.auth.send_password_reset_email",
+        "security.authentication.password_reset_tasks.send_password_reset_email",
         lambda **kwargs: sent.append(kwargs) or True,
     )
     _, email = _create_user(isolated_database)
@@ -185,7 +185,7 @@ def test_email_bucket_rate_limit_is_shared_and_response_remains_generic(
 def test_rate_limit_records_only_hmac_identifiers(isolated_database, monkeypatch):
     monkeypatch.setenv("SECURITY_JWT_SECRET", "A" * 48)
     _, email = _create_user(isolated_database)
-    monkeypatch.setattr("app.api.auth.send_password_reset_email", lambda **kwargs: True)
+    monkeypatch.setattr("security.authentication.password_reset_tasks.send_password_reset_email", lambda **kwargs: True)
 
     client.post(f"{AUTH}/password-reset/request", json={"email": email})
     with Session(isolated_database) as db:
@@ -282,3 +282,32 @@ def test_rate_limit_rejects_unsupported_database_dialect():
 
     with pytest.raises(RuntimeError, match="does not support database dialect"):
         _acquire_bucket_locks(RecordingSession(), ["a" * 64])
+
+
+
+def test_reset_request_schedules_processing_for_known_and_unknown_accounts(
+    isolated_database, monkeypatch
+):
+    monkeypatch.setenv("SECURITY_JWT_SECRET", secrets.token_urlsafe(48))
+    scheduled = []
+    monkeypatch.setattr(
+        "app.api.auth.process_password_reset_request",
+        lambda email, allowed: scheduled.append((email, allowed)),
+    )
+    _, known_email = _create_user(isolated_database)
+
+    known = client.post(
+        f"{AUTH}/password-reset/request",
+        json={"email": known_email},
+    )
+    unknown = client.post(
+        f"{AUTH}/password-reset/request",
+        json={"email": "missing-account@example.com"},
+    )
+
+    assert known.status_code == unknown.status_code == 202
+    assert known.json() == unknown.json()
+    assert scheduled == [
+        (known_email, True),
+        ("missing-account@example.com", True),
+    ]
