@@ -7,7 +7,8 @@ export function readResetLink() {
   if (window.location.pathname !== '/reset-password') return null;
   const params = new URLSearchParams(window.location.hash.slice(1));
   const preview = import.meta.env.DEV && params.get('preview') === '1';
-  const tokens = params.getAll('token');
+  // PR #28 sends a query parameter. Keep existing fragment links working.
+  const tokens = [...params.getAll('token'), ...new URLSearchParams(window.location.search).getAll('token')];
   window.history.replaceState(null, '', '/reset-password');
   document.title = 'Reset password | Infrastructure Intelligence';
   const enabled = import.meta.env.VITE_USE_MOCK === 'false' && import.meta.env.VITE_PASSWORD_RECOVERY === 'true';
@@ -33,7 +34,7 @@ export default function ResetPassword({ token, preview }: { token: string; previ
     setVisible(false);
     setState('busy');
     try {
-      const result = preview ? 'done' : await resetPassword(secret.current, first, second);
+      const result = preview ? 'done' : await resetPassword(secret.current, first);
       if (result === 'done' || result === 'invalid') {
         form.reset();
         secret.current = '';
