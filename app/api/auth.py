@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timezone
+from hashlib import sha256
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, update
@@ -84,11 +85,14 @@ def request_password_reset(
             settings=settings,
         )
         if not delivered:
-            # Never leave an active token that the user was not sent.
+            # Revoke only the token from this failed delivery attempt. A newer
+            # request may already have issued a different valid token.
+            issued_token_hash = sha256(issued.token.encode("ascii")).hexdigest()
             db.execute(
                 update(PasswordResetTokenDB)
                 .where(
                     PasswordResetTokenDB.user_id == user.id,
+                    PasswordResetTokenDB.token_hash == issued_token_hash,
                     PasswordResetTokenDB.used_at.is_(None),
                     PasswordResetTokenDB.revoked_at.is_(None),
                 )
