@@ -1,5 +1,7 @@
 """Builds NBVE inputs from stored data and creates verification cases."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -14,8 +16,17 @@ from app.models.case import CaseDB, CaseEventDB
 from app.models.detection import DetectionDB
 from app.models.infrastructure_asset import InfrastructureAssetDB
 from app.models.satellite_image import SatelliteImageDB
-from app.schemas.nbve import NbveInput, Recommendation
+from app.models.permit import PermitCheckDB
+from app.schemas.nbve import NbveInput, PermitStatus, Recommendation
+from app.services.permit_service import append_check
 from app.services.nbve import evaluate, get_default_config
+
+
+@dataclass(frozen=True)
+class PermitSearch:
+    """Only a trusted backend caller may select a version and policy."""
+    version_id: str
+    may_search: Callable[[str, str], bool]
 
 
 def find_priority_asset(
@@ -82,12 +93,14 @@ def recommend(
     detection: DetectionDB,
     asset: InfrastructureAssetDB | None,
     distance_m: float | None,
+    *, permit_status: PermitStatus | None = None,
 ) -> Recommendation:
     forecast = detection.forecast or {}
 
     return evaluate(
         NbveInput(
             confidence=detection.confidence,
+            permit_status=permit_status,
             origin_category=detection.origin_category,
             quality_level=detection.quality_level,
             change_type=detection.change_type,
@@ -132,10 +145,14 @@ def _asset_snapshot(
     }
 
 
-def _case_values(db: Session, detection: DetectionDB) -> dict:
+def _case_values(
+    db: Session, detection: DetectionDB, check: PermitCheckDB | None = None,
+) -> dict:
     """The stored fields that come from running the engine."""
     asset, distance_m = find_priority_asset(db, detection)
-    result = recommend(detection, asset, distance_m)
+    result = recommend(
+        detection, asset, distance_m, permit_status=check.status if check else None,
+    )
     ready = result.status == "ready_for_review"
 
     return {
@@ -143,25 +160,50 @@ def _case_values(db: Session, detection: DetectionDB) -> dict:
         "recommendation": result.model_dump(mode="json"),
         "priority_score": result.priority.score if ready else None,
         "band": result.priority.band if ready else None,
-        "permit_status": _permit_status(detection, result),
+        "permit_status": check.status if check else _permit_status(detection, result),
         "nearest_asset": _asset_snapshot(asset, distance_m),
     }
 
 
-def create_case(db: Session, detection: DetectionDB) -> CaseDB:
+def create_case(
+    db: Session, detection: DetectionDB, *, search: PermitSearch | None = None,
+) -> CaseDB:
     """Add the case for a detection. The caller commits."""
     case = CaseDB(
         id=str(uuid4()),
         detection_id=detection.id,
-        **_case_values(db, detection),
+        **(_case_values(db, detection) if search is None else {
+            "status": "new", "recommendation": {}, "permit_status": "insufficient_data",
+        }),
     )
     db.add(case)
+    if search is not None:
+        # The check needs a case FK. Both the initial row and its updated
+        # recommendation remain in the caller's uncommitted transaction.
+        check = append_check(db, case.id, version_id=search.version_id,
+                             may_search=search.may_search)
+        for name, value in _case_values(db, detection, check).items():
+            setattr(case, name, value)
     return case
 
 
-def recompute_case(db: Session, case: CaseDB, *, actor_id: str) -> None:
+def recompute_case(
+    db: Session, case: CaseDB, *, actor_id: str, search: PermitSearch | None = None,
+) -> None:
     """Run the engine again on current data and record it. The caller commits."""
-    values = _case_values(db, db.get(DetectionDB, case.detection_id))
+    db.flush()
+    db.refresh(case, with_for_update=True)
+    if case.status in ("confirmed_change", "dismissed", "closed"):
+        raise ValueError("Final cases cannot be recomputed")
+    check = None
+    # Never carry an old match into a recomputation without fresh authority.
+    if search is not None or db.scalar(
+        select(PermitCheckDB.attempt_no).where(PermitCheckDB.case_id == case.id).limit(1)
+    ) is not None:
+        check = append_check(db, case.id, actor_id=actor_id,
+                             version_id=search.version_id if search else None,
+                             may_search=search.may_search if search else None)
+    values = _case_values(db, db.get(DetectionDB, case.detection_id), check)
     new_status = values.pop("status")
 
     # A recompute must not undo review progress. The status changes only when
