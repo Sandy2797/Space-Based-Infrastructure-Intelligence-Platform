@@ -14,7 +14,7 @@ FastAPI `BackgroundTasks` are process-local and are not durable across process c
 
 ## Confirmation and session invalidation
 
-- `POST /api/v1/auth/password-reset/confirm` accepts `token` and `new_password` (12–1024 characters).
+- `POST /api/v1/auth/password-reset/confirm` accepts `token` and `new_password` (16–1024 characters).
 - The token is atomically consumed and all other outstanding reset tokens for that account are revoked.
 - The new Argon2 password hash and increment of `users.token_version` are committed in the same database transaction as token consumption.
 - Every access JWT carries a `ver` claim. Protected-request authentication compares it with the account's current database `token_version`; a mismatch is rejected with HTTP 401.
@@ -31,6 +31,8 @@ The migration has been committed to the feature branch only. It has not been app
 
 - Request: `POST /api/v1/auth/password-reset/request`, response HTTP 202.
 - Confirmation: `POST /api/v1/auth/password-reset/confirm`, JSON body `{"token":"...","new_password":"..." }`, response HTTP 200 on success.
+- Reset emails link to `/reset-password#token=...`; the token is placed in the URL fragment (not the query string) to match the frontend contract.
+- New passwords must contain at least 16 characters.
 - Invalid, expired, revoked or already-used tokens return HTTP 400 with a generic message.
 - The reset page should use `Referrer-Policy: no-referrer`, avoid third-party analytics/resources while the token is present, and remove the token from the browser URL after reading it.
 
