@@ -13,6 +13,7 @@ from app.models.password_reset_rate_limit import PasswordResetRateLimitDB
 from app.models.user import UserDB
 from security.authentication.password import hash_password
 from security.authentication.password_reset import PASSWORD_RESET_TTL, issue_password_reset_token
+from security.authentication.password_reset_tasks import process_password_reset_request
 from security.authentication.password_reset_email import send_password_reset_email as real_send_email
 from security.authentication.password_reset_rate_limit import _acquire_bucket_locks
 
@@ -311,3 +312,15 @@ def test_reset_request_schedules_processing_for_known_and_unknown_accounts(
         (known_email, True),
         ("missing-account@example.com", True),
     ]
+
+
+
+def test_rate_limited_background_request_skips_account_lookup(monkeypatch):
+    def unexpected_session():
+        pytest.fail("Rate-limited requests must not query account records.")
+
+    monkeypatch.setattr(
+        "security.authentication.password_reset_tasks.SessionLocal",
+        unexpected_session,
+    )
+    process_password_reset_request("account@example.com", allowed=False)
