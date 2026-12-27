@@ -1,4 +1,4 @@
-import { useState, useRef, type FormEvent } from 'react';
+import { useState, useRef, useLayoutEffect, type FormEvent } from 'react';
 import { login, requestPasswordReset } from './api/client';
 import type { User } from './api/types';
 import logo from './assets/Logo.webp';
@@ -45,6 +45,10 @@ export default function Login({ notice, onSignedIn }: { notice: string | null; o
   const recoveryEnabled =
     import.meta.env.VITE_USE_MOCK === 'false' && import.meta.env.VITE_PASSWORD_RECOVERY === 'true';
   const title = useRef<HTMLHeadingElement>(null);
+  const switched = useRef(false);
+  useLayoutEffect(() => {
+    if (switched.current) title.current?.focus();
+  }, [help]);
   function switchView() {
     setHelp(!help);
     setSent(false);
@@ -52,7 +56,7 @@ export default function Login({ notice, onSignedIn }: { notice: string | null; o
     setVisible(false);
     setError(null);
     setFeedback('');
-    requestAnimationFrame(() => title.current?.focus());
+    switched.current = true;
   }
   async function copyRequest() {
     try {

@@ -155,7 +155,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
   const offline = 'Cannot reach password recovery. Try again later or contact your administrator.';
   let response: Response;
   try {
-    response = await fetch(BASE.replace(/\/+$/, '') + '/auth/forgot-password', {
+    response = await fetch(BASE.replace(/\/+$/, '') + '/auth/password-reset/request', {
       method: 'POST',
       credentials: 'omit',
       redirect: 'error',
@@ -171,12 +171,13 @@ export async function requestPasswordReset(email: string): Promise<void> {
 }
 
 export async function resetPassword(token: string, password: string, confirmation: string) {
-  const response = await fetch(BASE.replace(/\/+$/, '') + '/auth/reset-password', {
+  if (password !== confirmation) return 'validation';
+  const response = await fetch(BASE.replace(/\/+$/, '') + '/auth/password-reset/confirm', {
     method: 'POST',
     credentials: 'omit',
     redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token, password, password_confirmation: confirmation }),
+    body: JSON.stringify({ token, new_password: password }),
     signal: AbortSignal.timeout(15000),
   });
   if ([400, 410].includes(response.status)) return 'invalid';

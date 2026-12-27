@@ -42,24 +42,25 @@ test('preview rejects mismatches and never sends a request', async () => {
   expect(screen.getByText('Preview complete')).toBeVisible();
   expect(fn).not.toHaveBeenCalled();
 });
-test('sends the proposed body and clears the form after success', async () => {
+test('sends the confirmation body and clears the form after success', async () => {
   vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
   const fn = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
   vi.stubGlobal('fetch', fn);
   const user = await start();
   await user.click(screen.getByText('Reset password'));
   expect(fn).toHaveBeenCalledWith(
-    '/api/v1/auth/reset-password',
+    '/api/v1/auth/password-reset/confirm',
     expect.objectContaining({
       method: 'POST',
       credentials: 'omit',
-      body: JSON.stringify({ token: 'sample', password: sample, password_confirmation: sample }),
+      body: JSON.stringify({ token: 'sample', new_password: sample }),
     }),
   );
   expect(await screen.findByText('Password updated')).toBeVisible();
   expect(screen.queryByLabelText('New password')).toBeNull();
 });
 test.each([
+  [400, 'Reset link unavailable'],
   [410, 'Reset link unavailable'],
   [429, 'Too many requests'],
   [503, 'could not verify'],
