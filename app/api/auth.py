@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, update
@@ -91,7 +92,7 @@ def request_password_reset(
                     PasswordResetTokenDB.used_at.is_(None),
                     PasswordResetTokenDB.revoked_at.is_(None),
                 )
-                .values(revoked_at=issued.expires_at - __import__("datetime").timedelta(minutes=30))
+                .values(revoked_at=datetime.now(timezone.utc))
             )
             db.commit()
 
