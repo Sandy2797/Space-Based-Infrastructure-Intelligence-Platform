@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class LoginRequest(BaseModel):
@@ -31,3 +31,12 @@ class PasswordResetRequestResponse(BaseModel):
         "If an active account matches that email address, "
         "a password reset link will be sent."
     )
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    token: str = Field(min_length=32, max_length=512)
+    new_password: str = Field(min_length=12, max_length=1024)
+
+
+class PasswordResetConfirmResponse(BaseModel):
+    message: str = "Your password has been reset successfully. Please sign in again."
