@@ -28,7 +28,7 @@ test('only the email is sent and the response stays generic', async () => {
   await user.type(screen.getByLabelText('Email address'), 'demo@example.com');
   await user.click(screen.getByText('Send reset link'));
   expect(fn).toHaveBeenCalledWith(
-    '/api/v1/auth/forgot-password',
+    '/api/v1/auth/password-reset/request',
     expect.objectContaining({
       method: 'POST',
       credentials: 'omit',
