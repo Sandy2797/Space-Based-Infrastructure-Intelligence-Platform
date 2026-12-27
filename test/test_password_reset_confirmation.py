@@ -100,9 +100,16 @@ def test_password_reset_rejects_invalid_tokens_and_weak_passwords(isolated_datab
 
     weak = client.post(
         f"{AUTH}/password-reset/confirm",
-        json={"token": "x" * 40, "new_password": "short"},
+        json={"token": "x" * 40, "new_password": "123456789012345"},
     )
     assert weak.status_code == 422
+
+    minimum_length = client.post(
+        f"{AUTH}/password-reset/confirm",
+        json={"token": "x" * 40, "new_password": "1234567890123456"},
+    )
+    # The 16-character password passes schema validation; the dummy token fails.
+    assert minimum_length.status_code == 400
 
 
 def test_password_reset_does_not_change_inactive_account(isolated_database, monkeypatch):
