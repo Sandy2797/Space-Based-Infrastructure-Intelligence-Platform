@@ -10,12 +10,11 @@ from verify_permit_postgis import require, say
 
 def exercise(engine):
     from sqlalchemy.orm import Session
-    from app.models.asset_source import Registry, SourceDecision, SourceLink, SourceVersion
+    from app.models.asset_source import SourceDecision, SourceLink, SourceVersion
     from app.models.infrastructure_asset import InfrastructureAssetDB
     from app.services.asset_source import register
     from asset_source_fixtures import seed, candidate, approve, clearance, count
 
-    Registry.metadata.create_all(engine)
     with Session(engine) as db, db.begin():
         area_id = seed(db)
         item = candidate(area_id)
@@ -91,6 +90,9 @@ def main():
         try:
             sandbox.check_target(engine, target)
             command.upgrade(cfg, head)
+            command.downgrade(cfg, "e7c4a9b21d63")
+            command.upgrade(cfg, head)
+            command.check(cfg)
             sandbox.check_target(engine, target)
             exercise(engine)
         finally:
