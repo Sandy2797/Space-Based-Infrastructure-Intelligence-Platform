@@ -17,12 +17,16 @@ def upgrade() -> None:
     # Existing accounts receive version zero; new accounts use the same default.
     op.add_column(
         "users",
-        sa.Column(\n            "token_version",\n            sa.Integer(),\n            sa.CheckConstraint("token_version >= 0", name="ck_users_token_version_nonnegative"),\n            nullable=False,\n            server_default="0",\n        ),
-    )
-    op.create_check_constraint(
-        "ck_users_token_version_nonnegative",
-        "users",
-        "token_version >= 0",
+        sa.Column(
+            "token_version",
+            sa.Integer(),
+            sa.CheckConstraint(
+                "token_version >= 0",
+                name="ck_users_token_version_nonnegative",
+            ),
+            nullable=False,
+            server_default="0",
+        ),
     )
 
     op.create_table(
@@ -81,9 +85,4 @@ def downgrade() -> None:
         table_name="password_reset_tokens",
     )
     op.drop_table("password_reset_tokens")
-    op.drop_constraint(
-        "ck_users_token_version_nonnegative",
-        "users",
-        type_="check",
-    )
     op.drop_column("users", "token_version")
