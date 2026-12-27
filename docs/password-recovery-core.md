@@ -1,60 +1,41 @@
-# Password recovery (Phase 4)
+# Password recovery
 
-## Implemented request flow
+## Request flow
 
-- Reset tokens are generated from 32 bytes of cryptographic randomness.
-- Only a SHA-256 digest is stored; the raw token is returned once to the email
-  delivery function.
-- Tokens expire after 30 minutes.
-- Only active accounts can receive reset links.
-- Issuing a replacement revokes older outstanding tokens.
-- Request responses are generic for known, unknown, inactive, suspended, and
-  rate-limited addresses.
-- Rate limits are shared through the application database: five requests per
-  normalized email and twenty per client IP in a rolling fifteen-minute window.
-- Rate-limit identifiers are HMAC-SHA256 digests; raw email addresses and IP
-  addresses are not persisted in the rate-limit table.
-- Concurrent PostgreSQL requests serialize per email/IP bucket using
-  transaction-scoped advisory locks acquired in deterministic order. SQLite
-  serializes the check through its first write in the transaction. PostgreSQL
-  uses the default READ COMMITTED isolation so a request waiting on a lock sees
-  the preceding request's committed attempt rows.
-- The HTTP endpoint commits rate-limit records and schedules the account lookup,
-  token issuance, and SMTP delivery with FastAPI BackgroundTasks. These operations
-  run after the response is sent, reducing account-existence timing differences.
-- SMTP delivery uses configured TLS/SSL settings and never logs the reset token.
-- If email delivery fails, the exact newly issued token is revoked.
-- FastAPI BackgroundTasks are process-local and not durable across a server crash.
-  A transactional outbox and worker are required before relying on guaranteed
-  production email delivery across restarts or multiple independently managed workers.
-- The request endpoint is `POST /api/v1/auth/password-reset/request`.
+- `POST /api/v1/auth/password-reset/request` accepts an email address and always returns HTTP 202 with the same generic response.
+- Requests are throttled by HMAC-protected email and client-IP buckets: 5 per email and 20 per IP in a rolling 15-minute window.
+- PostgreSQL requests use sorted transaction-scoped advisory locks so concurrent requests cannot bypass the limits. PostgreSQL must use READ COMMITTED isolation. SQLite relies on the first write acquiring the writer lock.
+- Account lookup, reset-token issuance and SMTP delivery run in a FastAPI background task after the response. Only active accounts receive a reset email.
+- Tokens contain 256 bits of random entropy, are valid for 30 minutes, and are stored only as SHA-256 digests. A newer token revokes older outstanding tokens.
+- Failed delivery revokes only the token created by that specific request.
+- SMTP supports TLS/STARTTLS or implicit SSL. Production reset URLs must use HTTPS. Raw reset tokens are never logged.
 
-## Environment configuration
+FastAPI `BackgroundTasks` are process-local and are not durable across process crashes. A transactional outbox and worker are required if guaranteed email delivery is a production requirement.
 
-All settings use the `SECURITY_` prefix:
+## Confirmation and session invalidation
 
-| Variable | Purpose |
-|---|---|
-| `SECURITY_SMTP_HOST` | SMTP host; Mailpit commonly uses `localhost` |
-| `SECURITY_SMTP_PORT` | SMTP port; Mailpit commonly uses `1025` |
-| `SECURITY_SMTP_USERNAME` | Optional SMTP username |
-| `SECURITY_SMTP_PASSWORD` | Optional SMTP password |
-| `SECURITY_SMTP_FROM_EMAIL` | Sender address |
-| `SECURITY_SMTP_USE_SSL` | Use implicit TLS |
-| `SECURITY_SMTP_STARTTLS` | Upgrade SMTP using STARTTLS |
-| `SECURITY_SMTP_TIMEOUT_SECONDS` | SMTP connection timeout |
-| `SECURITY_PASSWORD_RESET_URL` | Frontend reset page URL |
+- `POST /api/v1/auth/password-reset/confirm` accepts `token` and `new_password` (12–1024 characters).
+- The token is atomically consumed and all other outstanding reset tokens for that account are revoked.
+- The new Argon2 password hash and increment of `users.token_version` are committed in the same database transaction as token consumption.
+- Every access JWT carries a `ver` claim. Protected-request authentication compares it with the account's current database `token_version`; a mismatch is rejected with HTTP 401.
+- Tokens issued before the version claim existed are interpreted as version zero. This preserves existing sessions until a password reset or another future account-security event increments the database version.
+- Login issues tokens using the account's current token version. New accounts start at version zero.
 
-Production reset URLs must use HTTPS. Do not enable both SMTP SSL and STARTTLS.
+## Migration
 
-## Deliberately deferred
+The authentication migration is `e7c4a9b21d63`, parented to the shared permit migration `de91b603ad72`. It adds the non-null `users.token_version` integer with a database default of zero and creates the password-reset token and rate-limit tables.
 
-The confirmation endpoint and password update are not enabled yet. They must
-consume the token, update the Argon2 password hash, increment the shared
-database-backed `UserDB.token_version`, revoke other outstanding tokens, and
-commit all changes atomically. The shared migration branch is not yet integrated,
-so adding that endpoint now would not invalidate already-issued access JWTs.
+The migration has been committed to the feature branch only. It has not been applied to any database. Confirm the migration graph and run the complete upgrade/test rehearsal in CI before applying it to a shared or production database.
 
-The model imports in `migrations/env.py` only register metadata; no Alembic
-revision has been generated or applied. Confirm the shared migration head after
-the permit-source PR is integrated before creating the Phase 4 migration.
+## Frontend contract
+
+- Request: `POST /api/v1/auth/password-reset/request`, response HTTP 202.
+- Confirmation: `POST /api/v1/auth/password-reset/confirm`, JSON body `{"token":"...","new_password":"..." }`, response HTTP 200 on success.
+- Invalid, expired, revoked or already-used tokens return HTTP 400 with a generic message.
+- The reset page should use `Referrer-Policy: no-referrer`, avoid third-party analytics/resources while the token is present, and remove the token from the browser URL after reading it.
+
+## Deployment notes
+
+- Behind a reverse proxy, trust forwarded headers only from the actual proxy addresses. The request limiter uses the ASGI client host.
+- The rate-limit HMAC currently uses the JWT secret. Rotating the JWT secret changes bucket identifiers and effectively starts fresh rate-limit buckets.
+- Keep authoritative permit source approval disabled until the source data and authorization are confirmed.
