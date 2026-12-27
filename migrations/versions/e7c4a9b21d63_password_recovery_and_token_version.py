@@ -17,7 +17,7 @@ def upgrade() -> None:
     # Existing accounts receive version zero; new accounts use the same default.
     op.add_column(
         "users",
-        sa.Column("token_version", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column(\n            "token_version",\n            sa.Integer(),\n            sa.CheckConstraint("token_version >= 0", name="ck_users_token_version_nonnegative"),\n            nullable=False,\n            server_default="0",\n        ),
     )
     op.create_check_constraint(
         "ck_users_token_version_nonnegative",
