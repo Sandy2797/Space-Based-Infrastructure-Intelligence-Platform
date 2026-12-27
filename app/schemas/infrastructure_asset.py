@@ -8,7 +8,8 @@ from pydantic import (
     field_validator,
 )
 
-from shapely import get_coordinates
+from shapely import get_coordinates, get_coordinate_dimension
+from shapely.errors import ShapelyError
 from shapely.geometry import shape
 
 from app.db.spatial import STORAGE_CRS, normalize_crs
@@ -27,7 +28,7 @@ class InfrastructureAssetCreate(BaseModel):
         min_length=1,
         max_length=80,
     )
-    criticality: int = Field(ge=1, le=5)
+    criticality: int | None = Field(default=None, strict=True, ge=1, le=5)
     crs: str = STORAGE_CRS
     location: dict[str, Any]
 
@@ -64,10 +65,13 @@ class InfrastructureAssetCreate(BaseModel):
         try:
             asset_geometry = shape(value)
 
-        except (TypeError, ValueError, KeyError, IndexError) as exc:
+        except (TypeError, ValueError, KeyError, IndexError, ShapelyError, OverflowError, AttributeError) as exc:
             raise ValueError(
                 "Invalid GeoJSON geometry"
             ) from exc
+
+        if get_coordinate_dimension(asset_geometry) != 2:
+            raise ValueError("Infrastructure asset coordinates must be two-dimensional")
 
         if asset_geometry.is_empty or not asset_geometry.is_valid:
             raise ValueError(

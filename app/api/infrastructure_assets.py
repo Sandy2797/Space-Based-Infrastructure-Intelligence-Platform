@@ -12,6 +12,7 @@ from app.db.spatial import (
 from app.db.database import get_db
 from app.models.infrastructure_asset import InfrastructureAssetDB
 from app.models.monitoring_area import MonitoringAreaDB
+from app.services.asset_identity import duplicate_exists
 from app.schemas.infrastructure_asset import (
     InfrastructureAssetCreate,
     InfrastructureAssetResponse,
@@ -46,9 +47,12 @@ def create_infrastructure_asset(
     asset: InfrastructureAssetCreate,
     db: Session = Depends(get_db),
 ):
-    monitoring_area = db.get(
-        MonitoringAreaDB,
-        asset.monitoring_area_id,
+    # Serialize creates per area through commit. At PostgreSQL READ COMMITTED
+    # the subsequent duplicate query sees the preceding writer's commit.
+    monitoring_area = db.scalar(
+        select(MonitoringAreaDB)
+        .where(MonitoringAreaDB.id == asset.monitoring_area_id)
+        .with_for_update(key_share=True)
     )
 
     if monitoring_area is None:
@@ -85,6 +89,12 @@ def create_infrastructure_asset(
         raise HTTPException(
             status_code=422,
             detail="Infrastructure asset must be inside its monitoring area",
+        )
+
+    if duplicate_exists(db, asset, stored_location):
+        raise HTTPException(
+            status_code=409,
+            detail="This asset is already registered in the monitoring area",
         )
 
     record = InfrastructureAssetDB(

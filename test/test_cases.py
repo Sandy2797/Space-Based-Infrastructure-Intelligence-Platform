@@ -69,6 +69,23 @@ def test_new_detection_creates_one_stored_case(monitoring_area):
     assert client.get(f"/api/v1/cases/{case['id']}").json() == case
 
 
+def test_unknown_criticality_is_visible_to_nbve(monitoring_area):
+    result = client.post(
+        "/api/v1/infrastructure-assets",
+        json={
+            "monitoring_area_id": monitoring_area,
+            "asset_name": "Campus",
+            "asset_type": "university",
+            "location": {"type": "Point", "coordinates": [31.05, 30.0502]},
+        },
+    )
+    assert result.status_code == 201
+    create_detection(monitoring_area)
+    case = only_case()
+    assert case["nearest_asset"]["criticality"] is None
+    assert "Asset criticality unknown" in case["recommendation"]["flags"]
+
+
 def test_case_stores_nearby_asset(monitoring_area):
     client.post(
         "/api/v1/infrastructure-assets",
