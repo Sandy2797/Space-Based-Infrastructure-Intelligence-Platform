@@ -49,8 +49,11 @@ class UserDB(Base):
     )
     # Incrementing this value invalidates every previously issued access token.
     token_version: Mapped[int] = mapped_column(
-        Integer, CheckConstraint("token_version >= 0", name="ck_users_token_version_nonnegative"),
-        nullable=False, default=0, server_default="0"
+        Integer,
+        CheckConstraint("token_version >= 0", name="ck_users_token_version_nonnegative"),
+        nullable=False,
+        default=0,
+        server_default="0",
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
