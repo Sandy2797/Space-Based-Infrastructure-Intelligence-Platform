@@ -1,0 +1,378 @@
+.hrp {
+  font:
+    500 14px/1.5 OrbitManrope,
+    system-ui,
+    sans-serif;
+  color: #10294b;
+}
+.hrp header,
+.hrp-buttons,
+.hrp button,
+.hrp-summary,
+.hrp footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.hrp header,
+.hrp footer {
+  justify-content: space-between;
+}
+.hrp h1 {
+  font-size: 28px;
+  letter-spacing: -0.75px;
+  margin: 0;
+}
+.hrp p {
+  margin: 0;
+  color: #52647a;
+}
+.hrp button,
+.hrp select,
+.hrp input {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #cad6e4;
+  border-radius: 9px;
+  background: white;
+  padding: 9px 12px;
+  color: #173556;
+  font:
+    550 14px OrbitManrope,
+    system-ui,
+    sans-serif;
+}
+.hrp button {
+  font-weight: 700;
+  justify-content: center;
+  gap: 8px;
+}
+.hrp button svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.hrp .hrp-export {
+  background: linear-gradient(110deg, #143d7a, #006c77);
+  color: white;
+  border-color: transparent;
+}
+.hrp button:enabled:hover {
+  filter: brightness(0.94);
+  border-color: #08777a;
+}
+.hrp form,
+.hrp section,
+.hrp > [role] {
+  margin-top: 20px;
+  background: white;
+  border: 1px solid #dce4ef;
+  border-radius: 15px;
+  box-shadow: 0 3px 8px #11294d06;
+}
+.hrp form {
+  display: grid;
+  align-items: end;
+  grid-template-columns: 1.35fr 1.15fr 1fr 1fr auto;
+  padding: 20px;
+  gap: 14px;
+}
+.hrp label {
+  min-width: 0;
+  color: #354965;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0;
+  gap: 7px;
+}
+.hrp input,
+.hrp select {
+  width: 100%;
+}
+.hrp form button {
+  color: #006873;
+  border-color: transparent;
+}
+.hrp section {
+  overflow: hidden;
+}
+.hrp-summary,
+.hrp footer,
+.hrp > [role] {
+  padding: 18px 20px;
+}
+.hrp-summary h2 {
+  margin: 0 12px 0 0;
+  font-size: 19px;
+}
+.hrp-summary label {
+  flex-direction: row;
+  align-items: center;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.hrp [data-result] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #edf1f7;
+  color: #455770;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.hrp [data-result='confirmed_change'] {
+  background: #def6ef;
+  color: #066552;
+}
+.hrp [data-result='closed'] {
+  background: #e8efff;
+  color: #294f90;
+}
+.hrp [data-result] b {
+  padding-left: 8px;
+  border-left: 1px solid #10294b33;
+}
+.hrp table {
+  min-width: 0;
+  table-layout: fixed;
+}
+.hrp th,
+.hrp td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #e2e9f1;
+  padding: 15px 10px;
+}
+.hrp th {
+  background: #eef4fa;
+  color: #344c65;
+  font-weight: 750;
+  border-top: 1px solid #dce4ef;
+}
+.hrp td {
+  font-size: 13px;
+}
+.hrp th:first-child,
+.hrp td:first-child {
+  padding-left: 20px;
+}
+.hrp th:nth-child(2),
+.hrp th:last-child {
+  width: 15%;
+}
+.hrp th:nth-child(5) {
+  width: 9%;
+}
+.hrp td a {
+  color: #056975;
+  font-weight: 750;
+  text-underline-offset: 3px;
+}
+.hrp tbody tr:hover {
+  background: #f3fbfc;
+}
+.hrp footer,
+.hrp footer button {
+  font-size: 13px;
+}
+.hrp-empty {
+  border-top: 1px solid #dce4ef;
+  padding: 48px 20px;
+  text-align: center;
+  color: #53667a;
+}
+.hrp > [role='alert'] {
+  color: #9c2634;
+}
+.hrp-print {
+  display: none;
+}
+@media screen and (max-width: 1050px) {
+  .hrp form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hrp form button {
+    justify-self: start;
+  }
+  .hrp table {
+    display: block;
+  }
+  .hrp thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .hrp tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    padding: 0 14px;
+  }
+  .hrp tr {
+    display: block;
+    border: 1px solid #dce4ef;
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .hrp td,
+  .hrp td:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    padding: 7px 0;
+    border: none;
+    text-align: right;
+  }
+  .hrp td:first-child {
+    border-bottom: 1px solid #e0e8ef;
+    font-size: 15px;
+  }
+  .hrp td a {
+    padding-block: 5px;
+  }
+  .hrp td:before {
+    content: attr(data-label);
+    font-size: 12px;
+    color: #53647a;
+    flex: none;
+  }
+}
+@media screen and (max-width: 750px) {
+  .hrp tbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hrp-summary label {
+    margin: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .hrp-summary select {
+    max-width: 165px;
+  }
+  .hrp-summary h2 {
+    width: 100%;
+  }
+  .hrp h1 {
+    font-size: 24px;
+  }
+  .hrp form,
+  .hrp-summary,
+  .hrp footer {
+    padding: 14px;
+  }
+  .hrp :is(input, select) {
+    font-size: 16px;
+  }
+}
+@media screen and (max-width: 510px) {
+  .hrp form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hrp header .hrp-buttons,
+  .hrp header button {
+    width: 100%;
+  }
+  .hrp footer .hrp-buttons {
+    justify-content: center;
+  }
+  .hrp .hrp-summary {
+    gap: 8px;
+  }
+}
+@media print {
+  .hrp {
+    font:
+      10pt/1.35 Arial,
+      sans-serif;
+    color: #101e35;
+  }
+  .page:has(.hrp) {
+    padding: 0;
+    max-width: none;
+  }
+  .hrp .hrp-print {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 9pt;
+    margin-bottom: 10pt;
+  }
+  .hrp .hrp-logo {
+    position: relative;
+    overflow: hidden;
+    width: 160px;
+    height: 48px;
+    flex: none;
+  }
+  .hrp-logo img {
+    position: absolute;
+    width: 114%;
+    left: -7%;
+    top: -92%;
+  }
+  .hrp h1 {
+    font-size: 18pt;
+  }
+  .hrp header {
+    margin-bottom: 8pt;
+  }
+  .hrp section {
+    overflow: visible;
+    border: none;
+    box-shadow: none;
+    margin-top: 0;
+  }
+  .hrp-summary {
+    padding: 8pt 0;
+    gap: 4pt;
+  }
+  .hrp-summary h2 {
+    font-size: 11pt;
+  }
+  .hrp th,
+  .hrp td,
+  .hrp td:first-child,
+  .hrp th:first-child {
+    font-size: 8pt;
+    white-space: normal;
+    padding: 6pt 3pt;
+    overflow-wrap: anywhere;
+  }
+  .hrp td a {
+    white-space: normal;
+    text-decoration: none;
+    color: inherit;
+  }
+  .hrp [data-result] {
+    display: inline;
+    font-size: 8pt;
+    padding: 0;
+    color: inherit;
+  }
+  .hrp thead {
+    display: table-header-group;
+  }
+  .hrp tr {
+    break-inside: avoid;
+  }
+}
+@page historyReport {
+  size: A4 landscape;
+  margin: 12mm;
+}
+@media print {
+  .hrp {
+    page: historyReport;
+  }
+}

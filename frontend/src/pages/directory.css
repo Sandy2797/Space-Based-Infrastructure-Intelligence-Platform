@@ -1,0 +1,116 @@
+.dir-counts,
+.dir-tools,
+.dir-row {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+}
+.dir-counts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 22px 0;
+}
+.adm .dir-counts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #f7fafc;
+  color: #1b3755;
+  border: 1px solid #dce4ec;
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+.dir-counts strong {
+  font-size: 24px;
+}
+.dir-counts span:first-letter,
+.dir-row .um-pill:first-letter {
+  text-transform: uppercase;
+}
+.adm .dir-counts button[aria-pressed='true'] {
+  background: #eaf7f6;
+  color: #006962;
+  border-color: #00746e;
+  box-shadow: inset 0 0 0 1px #00746e;
+}
+.dir-tools {
+  grid-template-columns: minmax(0, 2fr) minmax(160px, 1fr) auto;
+  align-items: end;
+  margin: 0 0 22px;
+}
+.adm .dir-tools label {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.dir-tools input,
+.dir-tools select {
+  width: 100%;
+}
+.dir-row {
+  grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr) minmax(96px, 0.75fr) minmax(125px, 0.85fr);
+  border-top: 1px solid #dee7ef;
+  padding: 18px 0;
+}
+.dir-row > :last-child {
+  justify-self: end;
+}
+.dir-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.dir-person > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #e4f2f7;
+  color: #155474;
+  font-weight: 800;
+}
+.dir-reason {
+  color: #52627a;
+  font-size: 13px;
+}
+.dir-row .um-pill {
+  justify-self: start;
+}
+.dir-row [data-state='suspended'] {
+  background: #fff0ed;
+  color: #983530;
+}
+.dir-row [data-state='inactive'] {
+  background: #edf1f6;
+  color: #455977;
+}
+.directory .dir-empty {
+  text-align: center;
+  padding: 30px;
+}
+@media (max-width: 850px) {
+  .dir-counts,
+  .dir-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .adm .dir-counts button {
+    padding: 12px;
+  }
+  .dir-tools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .dir-person {
+    grid-column: 1/-1;
+  }
+  .dir-row > :last-child {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+}

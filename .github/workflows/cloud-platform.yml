@@ -1,0 +1,46 @@
+name: Shared platform
+on:
+  push:
+    branches: [deploy/shared-platform-21k]
+  pull_request:
+    branches: [deploy/shared-platform-21k]
+permissions:
+  contents: read
+jobs:
+  hosted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify React dashboard
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test -- --maxWorkers=2
+          npm run lint
+      - name: Build the deployable service and exercise PostGIS
+        run: |
+          set -eu
+          docker build -f cloud/Dockerfile -t platform-check .
+          docker network create rehearsal
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export SECURITY_JWT_SECRET="$(openssl rand -hex 36)"
+          export INITIAL_ADMIN_PASSWORD="$(openssl rand -hex 20)"
+          export INITIAL_ADMIN_EMAIL="cloud-test@example.com"
+          export CLOUD_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/space_infra_pilot"
+          docker run -d --name database --network rehearsal -e POSTGRES_PASSWORD -e POSTGRES_DB=space_infra_pilot postgis/postgis:16-3.4
+          for i in $(seq 1 60); do
+            if docker exec database pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 2
+          done
+          docker run -d --name api --network rehearsal -e CLOUD_DATABASE_URL -e SECURITY_JWT_SECRET -e SECURITY_ENVIRONMENT=production -e INITIAL_ADMIN_EMAIL -e INITIAL_ADMIN_PASSWORD -e PORT=8080 platform-check
+          for i in $(seq 1 60); do
+            if docker exec api python -c "import httpx; httpx.get('http://api:8080/health').raise_for_status()" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          docker run --rm --network rehearsal -e INITIAL_ADMIN_EMAIL -e INITIAL_ADMIN_PASSWORD platform-check python -m cloud.check

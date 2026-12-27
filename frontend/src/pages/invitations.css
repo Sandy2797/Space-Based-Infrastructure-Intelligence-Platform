@@ -1,0 +1,98 @@
+.invite-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0 16px;
+}
+.adm .invite-counts button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #d8e3ec;
+  background: #f8fafc;
+  color: #193454;
+  border-radius: 12px;
+  padding: 16px;
+  text-transform: capitalize;
+}
+.invite-counts strong {
+  font-size: 23px;
+}
+.invite-counts span:before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #b13952;
+}
+.invite-counts [data-state='pending'] span:before {
+  background: #bf7207;
+}
+.invite-counts [data-state='accepted'] span:before {
+  background: #007966;
+}
+.invite-counts [data-state='expired'] span:before {
+  background: #66748c;
+}
+.adm .invite-counts [aria-pressed='true'] {
+  background: #e6f6f5;
+  border-color: #00766f;
+  box-shadow: inset 0 0 0 1px #00766f;
+}
+.invite-tools {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.adm .invite-tools label {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: min(100%, 250px);
+  margin: 0;
+}
+.invite-empty {
+  text-align: center;
+  padding: 36px 10px;
+  color: #52627a;
+  border-top: 1px solid #dbe3ec;
+}
+.invitations :is(.um-pill, .invite-role) {
+  text-transform: capitalize;
+}
+.invitations .um-pill[data-state='pending'] {
+  background: #fff3d5;
+  color: #845000;
+}
+.invitations .um-pill[data-state='revoked'] {
+  background: #ffebed;
+  color: #913043;
+}
+.invitations .um-pill[data-state='expired'] {
+  background: #eef1f5;
+  color: #45546b;
+}
+.invitations .um-row {
+  grid-template-columns: minmax(0, 1.2fr) 0.55fr 1fr 1.75fr;
+}
+.invitations [role='status'],
+.invitations [role='alert'] {
+  padding-top: 16px;
+}
+@media (max-width: 950px) {
+  .invitations .um-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .invite-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm .invite-counts button {
+    flex-wrap: wrap;
+    padding: 10px;
+  }
+}
