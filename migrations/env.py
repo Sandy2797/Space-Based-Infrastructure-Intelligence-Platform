@@ -1,4 +1,3 @@
-
 from logging.config import fileConfig
 
 from alembic import context
@@ -13,6 +12,8 @@ import app.models.infrastructure_asset
 import app.models.case
 import app.models.user
 import app.models.area_access
+import app.models.password_reset
+import app.models.password_reset_rate_limit
 
 
 config = context.config

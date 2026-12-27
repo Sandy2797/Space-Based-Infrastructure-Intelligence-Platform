@@ -1,38 +1,49 @@
-# Password recovery core (Phase 4)
+# Password recovery (Phase 4)
 
-This change adds the persistence model and transaction-safe token primitives only.
-It intentionally does not add an Alembic revision or expose an HTTP endpoint until
-the shared migration head and account token-version contract are integrated.
-
-## Security properties
+## Implemented request flow
 
 - Reset tokens are generated from 32 bytes of cryptographic randomness.
-- Only a SHA-256 digest is stored; the raw token is returned once to the caller
-  so the API can place it in a reset link.
+- Only a SHA-256 digest is stored; the raw token is returned once to the email
+  delivery function.
 - Tokens expire after 30 minutes.
-- Only active accounts can receive or consume reset tokens.
-- Issuing a replacement revokes all outstanding tokens for that account.
-- Consumption uses one conditional SQL UPDATE with RETURNING, so two concurrent
-  requests cannot both successfully consume the same token.
-- A successful consumption revokes any other outstanding reset tokens.
-- Consumption is not committed by the service. The API must update the password
-  hash and increment the database-backed UserDB.token_version in the same
-  transaction, then commit. On any failure it must roll back.
-- Unknown, malformed, expired, used, and revoked tokens all return None from
-  the consumption primitive.
+- Only active accounts can receive reset links.
+- Issuing a replacement revokes older outstanding tokens.
+- Request responses are generic for known, unknown, inactive, suspended, and
+  rate-limited addresses.
+- Rate limits are shared through the application database: five requests per
+  normalized email and twenty per client IP in a rolling fifteen-minute window.
+- Rate-limit identifiers are HMAC-SHA256 digests; raw email addresses and IP
+  addresses are not persisted in the rate-limit table.
+- SMTP delivery uses configured TLS/SSL settings and never logs the reset token.
+- If email delivery fails, the newly issued token is revoked.
+- The request endpoint is `POST /api/v1/auth/password-reset/request`.
 
-## Integration still required
+## Environment configuration
 
-1. Add the reset-token table and UserDB.token_version in the Alembic migration
-   after the permit-source migration is merged and the shared head is confirmed.
-2. Update JWT creation and get_current_user to include and compare token_version.
-3. Add generic request-reset and complete-reset API responses to prevent email
-   enumeration.
-4. Apply rate limits to reset requests and token submissions.
-5. Commit token issuance before sending email; never log the raw token.
-6. Complete password update, token consumption, and token-version increment in
-   one database transaction.
-7. Add SMTP/Mailpit integration and end-to-end API tests.
+All settings use the `SECURITY_` prefix:
 
-No production password-reset endpoint should be enabled until these integration
-steps are complete.
+| Variable | Purpose |
+|---|---|
+| `SECURITY_SMTP_HOST` | SMTP host; Mailpit commonly uses `localhost` |
+| `SECURITY_SMTP_PORT` | SMTP port; Mailpit commonly uses `1025` |
+| `SECURITY_SMTP_USERNAME` | Optional SMTP username |
+| `SECURITY_SMTP_PASSWORD` | Optional SMTP password |
+| `SECURITY_SMTP_FROM_EMAIL` | Sender address |
+| `SECURITY_SMTP_USE_SSL` | Use implicit TLS |
+| `SECURITY_SMTP_STARTTLS` | Upgrade SMTP using STARTTLS |
+| `SECURITY_SMTP_TIMEOUT_SECONDS` | SMTP connection timeout |
+| `SECURITY_PASSWORD_RESET_URL` | Frontend reset page URL |
+
+Production reset URLs must use HTTPS. Do not enable both SMTP SSL and STARTTLS.
+
+## Deliberately deferred
+
+The confirmation endpoint and password update are not enabled yet. They must
+consume the token, update the Argon2 password hash, increment the shared
+database-backed `UserDB.token_version`, revoke other outstanding tokens, and
+commit all changes atomically. The shared migration branch is not yet integrated,
+so adding that endpoint now would not invalidate already-issued access JWTs.
+
+The model imports in `migrations/env.py` only register metadata; no Alembic
+revision has been generated or applied. Confirm the shared migration head after
+the permit-source PR is integrated before creating the Phase 4 migration.
