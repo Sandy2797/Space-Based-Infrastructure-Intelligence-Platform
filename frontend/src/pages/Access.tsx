@@ -1,3 +1,4 @@
+import AssetReview from './AssetReview';
 import ConfirmAction from '../components/ConfirmAction';
 import { useEffect, useState, useRef } from 'react';
 import { listAreas, setAreaAccess, USE_MOCK } from '../api/client';
@@ -82,15 +83,21 @@ function AccessForm() {
   const [tab, setTab] = useState('areas');
   const live = !USE_MOCK && import.meta.env.VITE_INVITATIONS === 'true';
   const dev = import.meta.env.DEV;
+  const assets = !USE_MOCK && import.meta.env.VITE_ASSET_REVIEW === 'true';
   const directoryLive = !USE_MOCK && import.meta.env.VITE_EMPLOYEE_DIRECTORY === 'true';
   return (
     <article className="adm">
       <h1>Administration</h1>
-      {(dev || live || directoryLive) && (
+      {(dev || live || directoryLive || assets) && (
         <div className="um-tabs" role="group" aria-label="Administration views">
           <button aria-pressed={tab === 'areas'} onClick={() => setTab('areas')}>
             Area access
           </button>
+          {assets && (
+            <button aria-pressed={tab === 'assets'} onClick={() => setTab('assets')}>
+              Asset review
+            </button>
+          )}
           {(dev || live) && (
             <button aria-pressed={tab === 'invites'} onClick={() => setTab('invites')}>
               {live ? 'Invitations' : 'Invitations · Preview'}
@@ -117,6 +124,11 @@ function AccessForm() {
       )}
       {directoryLive && tab === 'directory' && <LiveDirectory />}
       {live && tab === 'invites' && <LiveInvitations />}
+      {assets && (
+        <div hidden={tab !== 'assets'}>
+          <AssetReview active={tab === 'assets'} />
+        </div>
+      )}
       {tab === 'areas' && <AreaAccess />}
     </article>
   );

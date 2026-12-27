@@ -1,0 +1,241 @@
+.adm .ar {
+  margin-top: 22px;
+  min-width: 0;
+}
+.ar-top,
+.ar-tools,
+.ar-online {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ar-top {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.ar-top small {
+  letter-spacing: 0.14em;
+  font-weight: 800;
+  color: #056d72;
+}
+.adm .ar h2 {
+  font-size: 24px;
+  margin: 4px 0;
+}
+.adm .ar h3 {
+  font-size: 17px;
+  margin: 0 0 9px;
+}
+.ar-stats,
+.ar-layout {
+  display: grid;
+  gap: 14px;
+}
+.ar-stats {
+  grid-template-columns: repeat(5, 1fr);
+  margin: 16px 0;
+}
+.adm .ar-stats button {
+  text-align: left;
+  color: #50627a;
+  border-color: #dde6ec;
+}
+.adm .ar-stats strong {
+  display: block;
+  font-size: 23px;
+  color: #102c50;
+}
+.adm .ar-stats [aria-pressed='true'] {
+  background: #102c50;
+  color: #c6eceb;
+}
+.adm .ar-stats [aria-pressed='true'] strong {
+  color: white;
+}
+.ar-layout {
+  grid-template-columns: minmax(218px, 1fr) minmax(330px, 1.9fr) minmax(260px, 1.12fr);
+  align-items: start;
+}
+.adm .ar-layout :is(aside, section) {
+  padding: 17px;
+  min-width: 0;
+}
+.adm .ar p {
+  margin: 6px 0;
+  font-size: 13px;
+}
+.adm .ar .ar-primary {
+  background: #006d71;
+  color: white;
+  border: 0;
+}
+.ar-empty {
+  margin-top: 18px;
+}
+.ar-scroll {
+  overflow: auto;
+  max-height: 620px;
+}
+.adm .ar-scroll button {
+  display: block;
+  width: 100%;
+  border: 1px solid transparent;
+  border-bottom-color: #e5ebf2;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 12px 9px;
+}
+.adm .ar-scroll button[aria-pressed='true'] {
+  background: #ecf9f7;
+  border-color: #84c3bf;
+}
+.ar-scroll bdi,
+.ar-event small,
+.ar-scroll small {
+  display: block;
+}
+.ar-scroll small,
+.ar-event small {
+  margin: 4px 0;
+  color: #50627a;
+}
+.ar-scroll span {
+  font-size: 12px;
+  font-weight: 800;
+}
+.ar-warn {
+  color: #945708;
+}
+.ar-map {
+  height: clamp(300px, 37vh, 455px);
+  margin: 16px 0 10px;
+  border: 1px solid #c7d7e2;
+  border-radius: 12px;
+  z-index: 0;
+  background-color: #e8f1f5;
+  background-image:
+    linear-gradient(#bcd3e059 1px, transparent 1px), linear-gradient(90deg, #bcd3e059 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.ar-map .leaflet-tooltip {
+  max-width: 195px;
+  white-space: normal;
+  text-align: center;
+  color: #102c50;
+  font-weight: 700;
+  border-radius: 6px;
+}
+.adm .ar-geo button {
+  padding: 6px 9px;
+  min-height: 36px;
+  font-size: 12px;
+}
+.adm .ar .ar-online {
+  font-size: 12px;
+  margin: 12px 0 19px;
+  gap: 7px;
+}
+.adm .ar-online input {
+  width: 16px;
+  min-height: 16px;
+  accent-color: #006d71;
+}
+.adm .ar .ar-flag {
+  color: #714510;
+  background: #fff5de;
+  border-left: 3px solid #dfac44;
+  padding: 9px 12px;
+  border-radius: 5px;
+  margin: 12px 0;
+}
+.ar details {
+  margin-top: 18px;
+  color: #32617a;
+  font-size: 12px;
+}
+.ar summary {
+  cursor: pointer;
+}
+.adm .ar form {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 24px;
+}
+.adm .ar form label {
+  margin: 0;
+}
+.ar textarea {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  padding: 11px;
+  border-radius: 9px;
+  border: 1px solid #c9d5e4;
+  font: inherit;
+  resize: vertical;
+}
+.adm .ar form :is(select, textarea) {
+  margin-top: 6px;
+  font-weight: 500;
+}
+.ar-event {
+  border-left: 3px solid #86c5c0;
+  padding: 4px 12px;
+  margin-bottom: 12px;
+}
+.ar-event p {
+  white-space: pre-wrap;
+}
+@media (max-width: 1000px) {
+  .ar-layout {
+    grid-template-columns: minmax(220px, 1fr) minmax(300px, 1.7fr);
+  }
+  .ar-layout aside {
+    grid-column: 1/-1;
+  }
+  .ar-stats {
+    gap: 6px;
+  }
+}
+@media (max-width: 680px) {
+  .ar-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ar-scroll {
+    max-height: 210px;
+  }
+  .ar-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .adm .ar-stats button:first-child {
+    grid-column: 1/-1;
+  }
+  .adm .ar-stats strong {
+    font-size: 18px;
+  }
+  .adm .ar-stats button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  .ar-tools {
+    width: 100%;
+  }
+  .adm .ar-tools button {
+    width: auto;
+    flex: auto;
+  }
+}
+.ar .ar-map .leaflet-tooltip {
+  width: max-content;
+  max-width: 205px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  text-align: center;
+}
