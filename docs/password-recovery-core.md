@@ -19,8 +19,14 @@
   serializes the check through its first write in the transaction. PostgreSQL
   uses the default READ COMMITTED isolation so a request waiting on a lock sees
   the preceding request's committed attempt rows.
+- The HTTP endpoint commits rate-limit records and schedules the account lookup,
+  token issuance, and SMTP delivery with FastAPI BackgroundTasks. These operations
+  run after the response is sent, reducing account-existence timing differences.
 - SMTP delivery uses configured TLS/SSL settings and never logs the reset token.
-- If email delivery fails, the newly issued token is revoked.
+- If email delivery fails, the exact newly issued token is revoked.
+- FastAPI BackgroundTasks are process-local and not durable across a server crash.
+  A transactional outbox and worker are required before relying on guaranteed
+  production email delivery across restarts or multiple independently managed workers.
 - The request endpoint is `POST /api/v1/auth/password-reset/request`.
 
 ## Environment configuration
