@@ -19,3 +19,7 @@ Enter evidence or a reason and select **Record draft** before changing sites. Us
 ## Data limits
 
 The area9-review-v1 format stores a source snapshot identifier, timestamp, sites and draft history. Use only prepared civilian files. The browser checks format, IDs, coordinate bounds and ring closure. It cannot authenticate the supplied hash, establish provenance or verify the eligibility of a submitted site. The latest history entry per site sets the displayed status. Drafts are editable and carry no server authority. This workflow leaves criticality unknown and never writes to PostGIS, approves an operational import or changes the case queue.
+
+## Optional database review
+
+Only enable this mode after the backend registry is provisioned and the private snapshot has been configured by the project owner. Set VITE_ASSET_REVIEW_DB=true in addition to the live mode settings above and restart Vite. Choose **Load database review**. Local file upload and draft approval are unavailable in this mode. Only Pending, Held and Excluded decisions can be saved. A database error never falls back to a local save. Copy unsaved evidence before reloading after a conflict. The administrator ID and time come from the server. Reload history to confirm the recorded entry. Operational asset imports remain disabled.

@@ -4,6 +4,14 @@ import 'leaflet/dist/leaflet.css';
 import { useViewer } from '../viewer';
 import { parseReview, statuses, type Review, type Site, type Status } from '../lib/assetReview';
 import './assetReview.css';
+import { assetReviews, recordAssetReview } from '../api/live';
+import { ApiError } from '../api/errors';
+
+function databaseReview(raw: unknown) {
+  const data = parseReview(JSON.stringify(raw));
+  if (data.history.some((r) => !Number.isSafeInteger(r.revision) || (r.revision ?? 0) <= 0)) throw Error();
+  return data;
+}
 
 const colors = { Pending: '#245b9c', Held: '#a6600b', Approved: '#047769', Excluded: '#9f3643' };
 function SiteMap({
@@ -74,7 +82,20 @@ function SiteMap({
       marker.bindTooltip(caption, { permanent: active, direction: 'top', offset: [0, -12] });
       for (const shape of [layer, marker]) shape.on('click', () => choose(s.id)).addTo(group);
     }
+    const fitLabel = () => {
+      const label = m.getContainer().querySelector<HTMLElement>('.leaflet-tooltip');
+      if (!label) return;
+      label.style.translate = 'none';
+      const box = label.getBoundingClientRect();
+      const frame = m.getContainer().getBoundingClientRect();
+      const dx = Math.max(frame.left + 5 - box.left, Math.min(0, frame.right - 5 - box.right));
+      const dy = Math.max(frame.top + 5 - box.top, Math.min(0, frame.bottom - 5 - box.bottom));
+      label.style.translate = dx + 'px ' + dy + 'px';
+    };
+    fitLabel();
+    m.on('moveend resize zoomend', fitLabel);
     return () => {
+      m.off('moveend resize zoomend', fitLabel);
       group.remove();
     };
   }, [sites, selected, choose]);
@@ -114,25 +135,39 @@ function SiteMap({
   );
 }
 
-function Decision({ site, status, save }: { site: Site; status: Status; save: (s: Status, e: string) => void }) {
+function Decision({
+  site,
+  status,
+  save,
+  server,
+  busy,
+}: {
+  server: boolean;
+  busy: boolean;
+  site: Site;
+  status: Status;
+  save: (s: Status, e: string) => void;
+}) {
   const [next, setNext] = useState<Status>(status);
   const [note, setNote] = useState('');
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (note.trim()) {
+        if (!busy && note.trim()) {
           save(next, note.trim());
-          setNote('');
+          if (!server) setNote('');
         }
       }}
     >
       <label>
-        Draft decision
+        {server ? 'Review decision' : 'Draft decision'}
         <select value={next} onChange={(e) => setNext(e.target.value as Status)}>
-          {statuses.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
+          {statuses
+            .filter((s) => !server || s !== 'Approved')
+            .map((s) => (
+              <option key={s}>{s}</option>
+            ))}
         </select>
       </label>
       <label>
@@ -150,8 +185,12 @@ function Decision({ site, status, save }: { site: Site; status: Status; save: (s
       {next === 'Approved' && (
         <p className="ar-flag">Draft only. Server clearance and a separate approval are required for import.</p>
       )}
-      <button className="ar-primary" disabled={!note.trim()} aria-label={'Record decision for ' + site.names[0]}>
-        Record draft
+      <button
+        className="ar-primary"
+        disabled={busy || !note.trim() || (server && next === 'Approved')}
+        aria-label={'Record decision for ' + site.names[0]}
+      >
+        {server ? 'Save decision' : 'Record draft'}
       </button>
     </form>
   );
@@ -159,6 +198,7 @@ function Decision({ site, status, save }: { site: Site; status: Status; save: (s
 
 export default function AssetReview({ active }: { active: boolean }) {
   const { viewer } = useViewer();
+  const server = import.meta.env.VITE_ASSET_REVIEW_DB === 'true';
   const [review, setReview] = useState<Review>();
   const [id, setId] = useState('');
   const [filter, setFilter] = useState('All');
@@ -193,6 +233,28 @@ export default function AssetReview({ active }: { active: boolean }) {
     return () => window.removeEventListener('beforeunload', leave);
   }, [dirty]);
   if (viewer.role !== 'admin') return null;
+  async function sync(choice?: Parameters<typeof recordAssetReview>[0]) {
+    if (loading) return;
+    setLoading(true);
+    setNotice(choice ? 'Saving decision…' : 'Loading database history…');
+    try {
+      const data = databaseReview(await (choice ? recordAssetReview(choice) : assetReviews()));
+      setReview(data);
+      if (choice) {
+        setFilter('All');
+        setId(choice.id);
+      }
+      setNotice(choice ? 'Decision saved to database for ' + choice.id : 'Database history loaded.');
+    } catch (error) {
+      setNotice(
+        error instanceof ApiError && error.status === 409
+          ? 'Review changed. Copy your evidence, reload and check the latest decision.'
+          : 'Database review unavailable. Reload to verify the saved state before retrying.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
   async function open(input: File) {
     if (dirty && !window.confirm('Discard drafts that have not been exported?')) return;
     setLoading(true);
@@ -227,46 +289,64 @@ export default function AssetReview({ active }: { active: boolean }) {
     <div className="ar">
       <div className="ar-top">
         <div>
-          <small>AREA 9 · LOCAL REVIEW</small>
+          <small>AREA 9 · {server ? 'DATABASE REVIEW' : 'LOCAL REVIEW'}</small>
           <h2>Infrastructure assets</h2>
-          <p>Draft decisions only. Database imports are disabled.</p>
+          <p>
+            {server
+              ? 'Decisions are saved to the review registry. Asset imports and approvals are disabled.'
+              : 'Draft decisions only. Database imports are disabled.'}
+          </p>
         </div>
         <div className="ar-tools">
-          <input
-            type="file"
-            hidden
-            ref={file}
-            aria-label="Review JSON"
-            accept=".json"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f) void open(f);
-            }}
-          />
-          <button disabled={loading} onClick={() => file.current?.click()}>
-            Open review
-          </button>
-          <button className="ar-primary" disabled={!review || loading} onClick={download}>
-            Export draft
-          </button>
+          {server ? (
+            <button disabled={loading} onClick={() => void sync()}>
+              {review ? 'Reload history' : 'Load database review'}
+            </button>
+          ) : (
+            <>
+              <input
+                type="file"
+                hidden
+                ref={file}
+                aria-label="Review JSON"
+                accept=".json"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) void open(f);
+                }}
+              />
+              <button disabled={loading} onClick={() => file.current?.click()}>
+                Open review
+              </button>
+              <button className="ar-primary" disabled={!review || loading} onClick={download}>
+                Export draft
+              </button>
+            </>
+          )}
         </div>
       </div>
       <p role="status">{notice}</p>
       {!review ? (
         <section className="ar-empty">
-          <h3>Open an Area 9 review file</h3>
-          <p>
-            Choose the prepared JSON or an exported draft. The file stays on this device. Export your decisions before
-            navigating away or signing out.
-          </p>
+          {server ? (
+            <p>Load the verified civilian snapshot and saved decisions from the server.</p>
+          ) : (
+            <>
+              <h3>Open an Area 9 review file</h3>
+              <p>
+                Choose the prepared JSON or an exported draft. The file stays on this device. Export your decisions
+                before navigating away or signing out.
+              </p>
+            </>
+          )}
         </section>
       ) : (
         <>
           <div className="ar-stats">
             {['All', ...statuses].map((s) => (
               <button key={s} aria-pressed={filter === s} onClick={() => setFilter(s)}>
-                {s === 'All' ? 'All sites' : s === 'Approved' ? 'Approved · draft' : s}
+                {s === 'All' ? 'All sites' : s === 'Approved' && !server ? 'Approved · draft' : s}
                 <strong>{s === 'All' ? rows.length : rows.filter((r) => r.status === s).length}</strong>
               </button>
             ))}
@@ -281,7 +361,8 @@ export default function AssetReview({ active }: { active: boolean }) {
                 onChange={(e) => setTerm(e.target.value)}
               />
               <p>
-                {sites.length} shown · {dirty ? 'Export changes before leaving' : 'Local file'}
+                {sites.length} shown ·{' '}
+                {server ? 'Server snapshot' : dirty ? 'Export changes before leaving' : 'Local file'}
               </p>
               <div className="ar-scroll">
                 {sites.map((s) => (
@@ -342,10 +423,19 @@ export default function AssetReview({ active }: { active: boolean }) {
                 <aside>
                   <h3>Review decision</h3>
                   <Decision
+                    server={server}
+                    busy={loading}
                     key={review.snapshot + site.id + review.history.length}
                     site={site}
                     status={site.status}
                     save={(status, evidence) => {
+                      if (server) {
+                        if (status !== 'Approved') {
+                          const previous = review.history.filter((r) => r.id === site.id).reverse()[0]?.revision ?? 0;
+                          void sync({ id: site.id, snapshot: review.snapshot, previous, status, evidence });
+                        }
+                        return;
+                      }
                       setReview({
                         ...review,
                         history: [
@@ -365,7 +455,9 @@ export default function AssetReview({ active }: { active: boolean }) {
                     .reverse()
                     .map((r, i) => (
                       <div key={i} className="ar-event">
-                        <strong>{r.status} · draft</strong>
+                        <strong>
+                          {r.status} · {server ? 'saved' : 'draft'}
+                        </strong>
                         <small>
                           <bdi>{r.reviewer}</bdi> · {new Date(r.at).toLocaleString()}
                         </small>
@@ -376,7 +468,11 @@ export default function AssetReview({ active }: { active: boolean }) {
                     <strong>{site.initial}</strong>
                     <small>Original review</small>
                   </div>
-                  <p>Export before leaving. Draft history is editable and has no server audit status.</p>
+                  <p>
+                    {server
+                      ? 'Saved entries include the administrator ID and server time.'
+                      : 'Export before leaving. Draft history is editable and has no server audit status.'}
+                  </p>
                 </aside>
               </>
             )}

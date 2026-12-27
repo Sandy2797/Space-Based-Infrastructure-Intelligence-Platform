@@ -49,3 +49,29 @@ it('requires evidence and keeps the initial decision visible alongside draft his
   expect(screen.getByText('Original review')).toBeInTheDocument();
   expect(screen.getByText('Test reviewer')).toBeInTheDocument();
 });
+
+it('keeps the server review separate and preserves evidence on a conflict', async () => {
+  vi.stubEnv('VITE_ASSET_REVIEW_DB', 'true');
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(review)))
+    .mockResolvedValueOnce(new Response('{}', { status: 409 }));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    render(<AssetReview active={false} />);
+    expect(screen.queryByText('Open review')).toBeNull();
+    fireEvent.click(screen.getByText('Load database review'));
+    const choice = await screen.findByLabelText('Review decision');
+    expect(choice.textContent).not.toContain('Approved');
+    const input = screen.getByLabelText('Evidence or reason');
+    fireEvent.change(input, { target: { value: 'Check record' } });
+    fireEvent.click(screen.getByText('Save decision'));
+    await screen.findByText(/Review changed/);
+    expect(input).toHaveValue('Check record');
+    expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({
+      snapshot: review.snapshot, id: site.id, previous: 0, status: 'Held', evidence: 'Check record',
+    });
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
