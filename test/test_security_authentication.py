@@ -18,11 +18,12 @@ def test_password_hash_verifies_and_is_not_plaintext():
     assert not verify_password("wrong password", encoded)
 
 
-def test_access_token_round_trip_contains_subject_not_role():
-    token = create_access_token("user-123", SECRET, 15)
+def test_access_token_round_trip_contains_subject_version_not_role():
+    token = create_access_token("user-123", SECRET, 15, token_version=7)
     claims = decode_access_token(token, SECRET)
     assert claims is not None
     assert claims["sub"] == "user-123"
+    assert claims["ver"] == 7
     assert "role" not in claims
 
 
@@ -34,6 +35,13 @@ def test_expired_or_tampered_token_is_rejected():
 def test_token_rejects_short_secret():
     with pytest.raises(ValueError):
         create_access_token("user-123", "too-short")
+
+
+def test_token_rejects_negative_or_boolean_version():
+    with pytest.raises(ValueError):
+        create_access_token("user-123", SECRET, token_version=-1)
+    with pytest.raises(ValueError):
+        create_access_token("user-123", SECRET, token_version=True)
 
 
 def test_reviewer_case_access_requires_database_assignment():
