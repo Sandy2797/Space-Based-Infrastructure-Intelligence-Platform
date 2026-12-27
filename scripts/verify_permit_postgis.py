@@ -18,7 +18,7 @@ CHAIN = (
     "d4a7c91e2f60", "dcc51c65136b", "39fd871ba391", "e5b1a7c3d9f2",
     "f2c8d4a1b7e6", "a7d3e9c5b1f4", "b9e4f1a2c6d8", "c6a9d83f421e", "de91b603ad72",
 )
-HEAD = CHAIN[-1]
+PERMIT_HEAD = CHAIN[-1]
 PASSWORD = secrets.token_hex(24)
 
 
@@ -111,15 +111,20 @@ def configure(db, user, port):
 
 
 def validate_chain(cfg):
+    """Pin the permit history and allow only a single linear continuation."""
     from alembic.script import ScriptDirectory
     scripts = ScriptDirectory.from_config(cfg)
     heads = tuple(scripts.get_heads())
-    require(heads == (HEAD,), f"Unexpected migration heads: {heads}")
+    require(len(heads) == 1, f"Expected one migration head, found {heads}")
     ordered = list(reversed(list(scripts.walk_revisions())))
-    expected = list(zip(CHAIN, (None, *CHAIN[:-1])))
-    require([(r.revision, r.down_revision) for r in ordered] == expected,
-            "The migration chain differs from the 13 expected revisions.")
-    say(f"Chain OK: {len(ordered)} linear migrations, single head {HEAD}.")
+    revisions = tuple(r.revision for r in ordered)
+    require(revisions[:len(CHAIN)] == CHAIN, f"History through {PERMIT_HEAD} changed")
+    for revision, parent in zip(ordered, (None, *revisions[:-1])):
+        require(revision.down_revision == parent and not revision.dependencies,
+                f"Nonlinear migration at {revision.revision}")
+    require(revisions[-1] == heads[0], "Migration head differs from the linear chain")
+    say(f"Chain OK: {len(ordered)} linear migrations, single head {heads[0]}.")
+    return heads[0]
 
 
 def query(conn, sql):
@@ -275,13 +280,13 @@ def main():
     from alembic import command
     from alembic.config import Config
     cfg = Config("alembic.ini")
-    validate_chain(cfg)
+    head = validate_chain(cfg)
     with isolated_database() as target:
         configure(*target[:3])
         from app.db.database import engine
         try:
             check_target(engine, target)
-            command.upgrade(cfg, HEAD)
+            command.upgrade(cfg, head)
             check_target(engine, target)
             exercise(engine)
         finally:
