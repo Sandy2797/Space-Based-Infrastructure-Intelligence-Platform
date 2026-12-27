@@ -35,6 +35,11 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
+      - name: Rehearse complete Alembic upgrade on disposable SQLite database
+        env:
+          DATABASE_URL: sqlite:///./migration_rehearsal.sqlite3
+        run: python -m alembic upgrade head
+
       - name: Run automated tests
         run: python -m pytest -q
 
