@@ -17,6 +17,20 @@ jobs:
   tests:
     name: Python 3.13 Tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: migration_rehearsal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d migration_rehearsal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Checkout repository
@@ -35,9 +49,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
-      - name: Rehearse complete Alembic upgrade on disposable SQLite database
+      - name: Rehearse complete Alembic upgrade on disposable PostgreSQL/PostGIS database
         env:
-          DATABASE_URL: sqlite:///./migration_rehearsal.sqlite3
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/migration_rehearsal
         run: python -m alembic upgrade head
 
       - name: Run automated tests
