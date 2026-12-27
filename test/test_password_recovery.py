@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.password_reset import PasswordResetTokenDB
 from app.models.user import UserDB
 from security.authentication.password import hash_password, verify_password
+from security.authentication.password_reset_email import _build_reset_link
 from security.authentication.password_reset import (
     PASSWORD_RESET_TTL,
     consume_password_reset_token,
@@ -151,3 +152,9 @@ def test_rollback_restores_token_for_atomic_password_change(isolated_database):
     with Session(isolated_database) as db:
         assert consume_password_reset_token(db, issued.token) is not None
         db.rollback()
+
+
+def test_reset_link_uses_frontend_fragment_contract():
+    link = _build_reset_link("https://example.com/reset-password", "abcXYZ_123-token")
+    assert link == "https://example.com/reset-password#token=abcXYZ_123-token"
+    assert "?token=" not in link
