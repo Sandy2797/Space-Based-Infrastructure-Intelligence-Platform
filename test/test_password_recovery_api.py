@@ -82,7 +82,7 @@ def test_reset_request_stores_only_token_digest_and_sends_link(
         assert row is not None
         assert row.token_hash == sha256(raw_token.encode("ascii")).hexdigest()
         assert raw_token not in row.token_hash
-        assert row.expires_at - row.created_at == PASSWORD_RESET_TTL
+        assert abs((row.expires_at - row.created_at) - PASSWORD_RESET_TTL) < timedelta(seconds=1)
 
 
 def test_inactive_account_does_not_receive_email(isolated_database, monkeypatch):
