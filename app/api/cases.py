@@ -279,9 +279,16 @@ def decide_case(
     new_status = NEXT_STATUS[body.decision]
     now = datetime.now(timezone.utc)
 
+    decision_id = str(uuid4())
+    audit = AuditEvent(
+        event_type=AuditEventType.CASE_DECISION_RECORDED,
+        occurred_at=now, outcome=AuditOutcome.SUCCESS,
+        case_id=case.id, actor_id=user.id,
+        target_type="case_decision", target_id=decision_id,
+    )
     db.add(
         CaseDecisionDB(
-            id=str(uuid4()),
+            id=decision_id,
             case_id=case.id,
             reviewer_id=user.id,
             decided_at=now,
@@ -296,6 +303,7 @@ def decide_case(
     case.status = new_status
     case.updated_at = now
     db.commit()
+    emit_audit_event(audit)
 
     return _single_response(db, case, user)
 

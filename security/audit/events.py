@@ -14,6 +14,7 @@ class AuditEventType(str, Enum):
     ROLE_CHANGED = "user.role_changed"
     UPLOAD_REJECTED = "file.upload_rejected"
     INTEGRITY_MISMATCH = "evidence.integrity_mismatch"
+    CASE_DECISION_RECORDED = "case.decision_recorded"
     CASE_ASSIGNMENT_CHANGED = "case.assignment_changed"
 
 
@@ -70,6 +71,9 @@ class AuditEvent(BaseModel):
         if self.event_type == AuditEventType.ROLE_CHANGED:
             if not self.target_id or not self.role_before or not self.role_after:
                 raise ValueError("Role change requires target ID and previous/new roles.")
+        if self.event_type == AuditEventType.CASE_DECISION_RECORDED:
+            if not self.case_id or not self.actor_id or not self.target_id:
+                raise ValueError("A decision requires case, actor and decision IDs.")
         if self.event_type == AuditEventType.CASE_ASSIGNMENT_CHANGED:
             if not self.case_id or not self.actor_id:
                 raise ValueError("Case assignment change requires case_id and actor_id.")

@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
 set -eu
+if [[ "${VERCEL_GIT_COMMIT_REF:-}" == test/week22-dashboard-rehearsal && "${VERCEL_ENV:-}" == preview ]]; then
+  unset CLOUD_DATABASE_URL DB_PASSWORD SECURITY_JWT_SECRET PILOT_MIGRATION_URL NAC_STORAGE_READER
+  export DATABASE_URL=sqlite:// SECURITY_ENVIRONMENT=test
+  uv venv /tmp/week22
+  uv pip install --python /tmp/week22/bin/python -r api/requirements.txt pytest==9.2.0
+  /tmp/week22/bin/python -m pytest -q test/test_cases.py test/test_permit_api.py
+  VITE_USE_MOCK=true npm test --prefix frontend -- --maxWorkers=2 src/test/week22.test.tsx src/test/pages.test.tsx src/test/rules.test.ts
+fi
 if [[ "${VERCEL_ENV:-}" == production || "${VERCEL_GIT_COMMIT_REF:-}" == deploy/vercel-pilot-21k ]]; then
   if command -v uv >/dev/null; then
     uv venv /tmp/infra-admin
