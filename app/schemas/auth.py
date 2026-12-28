@@ -40,3 +40,12 @@ class PasswordResetConfirmRequest(BaseModel):
 
 class PasswordResetConfirmResponse(BaseModel):
     message: str = "Your password has been reset successfully. Please sign in again."
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=16, max_length=1024)
+
+
+class PasswordChangeResponse(BaseModel):
+    message: str = "Your password has been changed. Please sign in again."
