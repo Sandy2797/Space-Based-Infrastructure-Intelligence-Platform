@@ -59,6 +59,8 @@ def isolated_database(tmp_path, monkeypatch, request):
         "test_monitoring_areas",
         "test_infrastructure_assets",
         "test_detections",
+        "test_detection_contract",
+        "test_nbve_api",
     }
     if request.module.__name__.rsplit(".", 1)[-1] in authenticated_modules:
         secret = secrets.token_urlsafe(48)
