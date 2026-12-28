@@ -12,7 +12,7 @@
 - Detection ingestion is administrator-only. Analysts are scoped to granted areas; reviewers are scoped to detections belonging to their assigned cases.
 - Revocation is checked against the database on each request, so it takes effect without waiting for access-token expiry.
 - Unassigned-area lookups return a non-enumerating 404 for analysts.
-- Reusable invitation-token issuance, SHA-256 digest storage, and constant-time verification primitives are added; invitation persistence and redemption endpoints remain gated on migration coordination.
+- Reusable invitation-token issuance, SHA-256 digesting, and constant-time verification primitives are added; invitation persistence and redemption endpoints remain gated on migration coordination.
 - Streaming SHA-256 evidence hashing and verification primitives are added for trusted ingestion; digest persistence and object-version binding remain gated on the shared schema/storage design.
 
 ## Role contract
@@ -51,6 +51,8 @@ Do not create or apply an invitations migration until the backend and audit owne
 5. Atomically consume the invitation and create the account; reject replay, expiry, duplicate email, suspended-account conflicts, and role tampering.
 6. Emit structured audit events for issue, delivery failure, redemption, expiry, and revocation.
 7. Do not reveal whether an email is already registered.
+
+The anonymous detection recommendation preview remains the only public data exception: it computes a recommendation without reading stored case decisions, permit results, or restricted permit references. Reassess this exception before production if detection geometry or nearby-asset context is considered sensitive.
 
 ## Permit-data access
 
