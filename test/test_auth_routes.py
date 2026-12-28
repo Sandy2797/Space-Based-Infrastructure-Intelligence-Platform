@@ -210,3 +210,62 @@ def test_suspended_analyst_can_be_revoked(account, monitoring_area, isolated_dat
     assert client.get(CASES, headers=analyst).status_code == 401
     assert client.patch(path, headers=admin, json={"active": False}).json()["changed"]
     assert client.patch(path, headers=admin, json={"active": True}).status_code == 409
+
+
+def test_gis_endpoints_require_authentication_and_enforce_area_grants(
+    case_id, monitoring_area, account,
+):
+    admin_id, admin = account("admin")
+    analyst_id, analyst = account("analyst")
+    _, outsider = account("analyst")
+    root = "/api/v1/monitoring-areas"
+    case = client.get(f"{CASES}/{case_id}", headers=admin)
+    assert case.status_code == 200, case.text
+    image_id = case.json()["before_image_id"]
+    detection_id = case.json()["detection_id"]
+
+    protected_reads = [
+        "/api/v1/images",
+        f"/api/v1/images/{image_id}",
+        root,
+        f"{root}/{monitoring_area}",
+        "/api/v1/infrastructure-assets",
+        "/api/v1/detections",
+        f"/api/v1/detections/{detection_id}",
+    ]
+    for path in protected_reads:
+        assert client.get(path).status_code == 401, path
+
+    assert client.get(f"{root}/{monitoring_area}", headers=analyst).status_code == 404
+    assert client.get(f"/api/v1/images/{image_id}", headers=analyst).status_code == 404
+    assert client.get(f"/api/v1/detections/{detection_id}", headers=analyst).status_code == 404
+    assert client.post("/api/v1/images", headers=analyst, json={
+        "monitoring_area_id": monitoring_area,
+        "provider": "test",
+        "file_reference": "untrusted.tif",
+        "acquired_at": "2026-11-01T10:00:00Z",
+        "crs": "EPSG:4326",
+        "width": 10,
+        "height": 10,
+        "band_count": 1,
+    }).status_code == 403
+
+    grant = f"{root}/{monitoring_area}/access/{analyst_id}"
+    assert client.patch(grant, headers=admin, json={"active": True}).status_code == 200
+    assert client.get(f"{root}/{monitoring_area}", headers=analyst).status_code == 200
+    assert len(client.get(root, headers=analyst).json()) == 1
+    assert client.get(f"/api/v1/images/{image_id}", headers=analyst).status_code == 200
+    assert len(client.get("/api/v1/images", headers=analyst).json()) == 2
+    assert client.get(f"/api/v1/detections/{detection_id}", headers=analyst).status_code == 200
+    assert len(client.get("/api/v1/detections", headers=analyst).json()) == 1
+    assert client.get("/api/v1/infrastructure-assets", headers=analyst).status_code == 200
+
+    assert client.get(f"{root}/{monitoring_area}", headers=outsider).status_code == 404
+    assert client.get(f"/api/v1/images/{image_id}", headers=outsider).status_code == 404
+    assert client.get(f"/api/v1/detections/{detection_id}", headers=outsider).status_code == 404
+    assert client.get("/api/v1/images", headers=outsider).json() == []
+
+    assert client.patch(grant, headers=admin, json={"active": False}).status_code == 200
+    assert client.get(f"/api/v1/images/{image_id}", headers=analyst).status_code == 404
+    assert client.get(f"/api/v1/detections/{detection_id}", headers=analyst).status_code == 404
+    assert client.get("/api/v1/detections", headers=analyst).json() == []
