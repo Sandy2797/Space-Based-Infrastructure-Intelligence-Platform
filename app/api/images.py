@@ -31,7 +31,10 @@ def require_image_access(db: Session, user: UserDB, record: SatelliteImageDB) ->
     if user.role == Role.ADMIN:
         return
     if user.role == Role.ANALYST:
-        require_area_access(db, user, record.monitoring_area_id)
+        try:
+            require_area_access(db, user, record.monitoring_area_id)
+        except HTTPException:
+            raise HTTPException(status_code=404, detail="Satellite image not found") from None
         return
     if user.role == Role.REVIEWER:
         assigned_case = db.scalar(
