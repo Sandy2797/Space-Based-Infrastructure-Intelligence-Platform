@@ -348,3 +348,14 @@ def test_unrated_context_stored_and_preview(monitoring_area, latitude, selected,
         assert rec["factors"]["I"] == impact
         assert all(a["effort_level"] and a["effort"] is not None for a in rec["ranked_actions"])
         assert not any(a["action"] == "A5" for a in rec["ranked_actions"])
+
+
+@pytest.mark.parametrize("forecast", [
+    None,
+    {"risk": 0.3, "uncertainty": 0.5, "window_days": 45, "model_version": "synthetic-v1"},
+])
+def test_case_forecast_provenance(monitoring_area, forecast):
+    create_detection(monitoring_area, forecast=forecast)
+    case = only_case()
+    assert case["forecast"] == forecast
+    assert client.get("/api/v1/cases/" + case["id"]).json()["forecast"] == forecast

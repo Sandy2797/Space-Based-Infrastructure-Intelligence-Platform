@@ -36,7 +36,7 @@ function ready(
     engine_version: V,
     priority: { score, band },
     factors,
-    ranked_actions,
+    ranked_actions: ranked_actions.map(a => ({ ...a, effort_level: ({ A1: 'medium', A2: 'low', A3: 'low', A4: 'high', A5: 'low' } as const)[a.action] })),
     close_call,
     flags,
   };
@@ -232,7 +232,7 @@ const det = (
 const byId = Object.fromEntries(MOCK_CASES.map((c) => [c.id, c]));
 
 export const MOCK_DETECTIONS: Detection[] = [
-  det('1', byId['case-0001'], 1500, 'good', { risk: 0.6, window_days: 90, uncertainty: 0.3 }),
+  det('1', byId['case-0001'], 1500, 'good', { model_version: 'synthetic-v1', risk: 0.6, window_days: 90, uncertainty: 0.3 }),
   det('2', byId['case-0002'], 600, 'poor', null),
   det('3', byId['case-0003'], 4000, 'good', { risk: 0.3, window_days: 90, uncertainty: 0.4 }),
   det('4', byId['case-0004'], 900, 'fair', { risk: 0.8, window_days: 90, uncertainty: 0.35 }),

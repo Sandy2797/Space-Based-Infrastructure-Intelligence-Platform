@@ -193,14 +193,15 @@ export async function resetPassword(token: string, password: string, confirmatio
 
 export async function changePassword(current: string, next: string, confirmation: string) {
   if (!token) throw new ApiError(401, 'Sign in again.');
+  if (next !== confirmation) throw new ApiError(422, 'Passwords must match.');
   const session = token;
-  const result = await fetch(BASE.replace(/\/+$/, '') + '/auth/change-password', {
+  const result = await fetch(BASE.replace(/\/+$/, '') + '/auth/password/change', {
     method: 'POST',
     credentials: 'omit',
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
     headers: { Authorization: 'Bearer ' + session, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ current_password: current, password: next, password_confirmation: confirmation }),
+    body: JSON.stringify({ current_password: current, new_password: next }),
   });
   if (token !== session) throw new ApiError(401, 'Session changed.');
   if (result.status === 204 || (result.status === 200 && result.headers.get('content-type')?.includes('application/json'))) {
@@ -245,10 +246,10 @@ export async function acceptInvitation(token: string, password: string, confirma
   throw new Error('Activation unavailable');
 }
 
-export const listEmployees = () => request<unknown>('/admin/users');
+export const listEmployees = () => request<unknown>('/users/directory');
 export async function setEmployeeStatus(id: string, status: 'active' | 'suspended') {
   if (!/^[\w-]+$/.test(id)) throw new Error('Invalid employee ID');
-  await request<unknown>('/admin/users/' + id + '/status', {
+  await request<unknown>('/users/' + id + '/status', {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });

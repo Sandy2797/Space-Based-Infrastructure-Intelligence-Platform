@@ -3,6 +3,8 @@
 !frontend/**
 !app/
 !app/**
+!audit/
+!audit/**
 !security/
 !security/**
 !migrations/

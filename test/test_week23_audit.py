@@ -63,7 +63,7 @@ def test_atomic_retry_and_reopen(kind, isolated_database, case_id, monkeypatch, 
     assert engine.dialect.name == "sqlite"
     metadata.create_all(engine)
     with Session(engine) as db:
-        actor = db.scalar(select(UserDB.id).where(UserDB.role == "admin"))
+        actor = db.scalar(select(UserDB.id).where(UserDB.email == "admin@example.com"))
         reviewer = UserDB(email="synthetic@example.org", role="reviewer",
                           status="active", hashed_password="unused")
         db.add(reviewer)

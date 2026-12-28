@@ -138,6 +138,7 @@ def to_case_response(
     return CaseResponse(
         id=case.id,
         detection_id=case.detection_id,
+        forecast=detection.forecast,
         status="needs_more_information" if withheld and case.status not in FINAL else case.status,
         created_at=_as_utc(case.created_at),
         updated_at=_as_utc(case.updated_at),

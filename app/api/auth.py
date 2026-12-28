@@ -10,6 +10,8 @@ from app.schemas.auth import (
     LoginRequest,
     PasswordResetConfirmRequest,
     PasswordResetConfirmResponse,
+    PasswordChangeRequest,
+    PasswordChangeResponse,
     PasswordResetRequest,
     PasswordResetRequestResponse,
     TokenResponse,
@@ -119,6 +121,63 @@ def confirm_password_reset(
 
     db.commit()
     return PasswordResetConfirmResponse()
+
+
+@router.post(
+    "/password/change",
+    response_model=PasswordChangeResponse,
+    status_code=status.HTTP_200_OK,
+)
+def change_password(
+    body: PasswordChangeRequest,
+    db: Session = Depends(get_db),
+    current_user: UserDB = Depends(get_current_user),
+) -> PasswordChangeResponse:
+    """Change the authenticated user's password and revoke all existing tokens."""
+    if not verify_password(body.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+
+    if body.current_password == body.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The new password must differ from the current password.",
+        )
+
+    result = db.execute(
+        update(UserDB)
+        .where(
+            UserDB.id == current_user.id,
+            UserDB.status == "active",
+            UserDB.token_version == current_user.token_version,
+        )
+        .values(
+            hashed_password=hash_password(body.new_password),
+            token_version=UserDB.token_version + 1,
+        )
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication state changed. Please sign in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    db.commit()
+    emit_audit_event(
+        AuditEvent(
+            event_type=AuditEventType.PASSWORD_CHANGED,
+            outcome=AuditOutcome.SUCCESS,
+            actor_id=current_user.id,
+            target_type="user",
+            target_id=current_user.id,
+        ),
+        logger,
+    )
+    return PasswordChangeResponse()
 
 
 @router.get("/me", response_model=UserSummary)

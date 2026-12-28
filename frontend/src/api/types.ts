@@ -97,6 +97,7 @@ export interface HistoryEvent {
 }
 
 export interface Case {
+  forecast?: Detection['forecast'];
   id: string;
   detection_id: string;
   status: CaseStatus;
@@ -136,7 +137,7 @@ export interface Detection {
   model_version: string;
   change_type: ChangeType | null;
   area_m2: number | null;
-  forecast: { risk: number; window_days: number; uncertainty: number } | null;
+  forecast: { risk: number; window_days: number; uncertainty: number; model_version?: string | null } | null;
 }
 
 export interface Page<T> {

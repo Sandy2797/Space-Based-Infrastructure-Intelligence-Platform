@@ -46,3 +46,17 @@ test('recompute follows the supplied permission and busy state', async () => {
   await userEvent.click(screen.getByText('Recompute'));
   expect(onRecompute).toHaveBeenCalledTimes(1);
 });
+
+test('explains withheld results without a score', () => {
+  render(<RecommendationPanel recommendation={{ status: 'needs_more_information', engine_version: 'test',
+    missing: ['confidence', 'current_permit_verification'] }} finished={false} busy={false} />);
+  expect(screen.getByText(/ask an analyst/i)).toBeVisible();
+  expect(screen.getByText('Permit result needs to be re-checked')).toBeVisible();
+  expect(screen.queryByLabelText(/action score/i)).toBeNull();
+});
+test('shows supplied effort and unrated asset warning', () => {
+  render(<RecommendationPanel recommendation={{ ...rec, unrated_asset_in_range: true,
+    ranked_actions: [{ ...rec.ranked_actions[0], effort_level: 'medium' }] }} finished={false} busy={false} />);
+  expect(screen.getByText('Effort · medium')).toBeVisible();
+  expect(screen.getByText(/nearby asset is unrated/i)).toBeVisible();
+});

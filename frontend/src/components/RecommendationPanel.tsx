@@ -35,12 +35,15 @@ export default function RecommendationPanel({ recommendation: rec, finished, bus
       {!ready ? (
         <div className="nbve-notice">
           <strong>No action ranking available</strong>
+          {rec.missing.includes('confidence') && (
+            <p>Ask an analyst to review the evidence or request more imagery. No score is available.</p>
+          )}
           {rec.missing.length > 0 && (
             <>
               <p>Missing inputs</p>
               <ul>
                 {rec.missing.map((field) => (
-                  <li key={field}>{field.replace(/_/g, ' ')}</li>
+                  <li key={field}>{field === 'current_permit_verification' ? 'Permit result needs to be re-checked' : field.replace(/_/g, ' ')}</li>
                 ))}
               </ul>
             </>
@@ -48,6 +51,9 @@ export default function RecommendationPanel({ recommendation: rec, finished, bus
         </div>
       ) : (
         <>
+          {rec.unrated_asset_in_range && (
+            <p className="nbve-notice">A nearby asset is unrated. Check its importance before deciding to wait.</p>
+          )}
           {rec.close_call && actions.length > 1 && (
             <div className="nbve-notice">
               <strong>Close call</strong> · The top two actions scored nearly the same. Compare their reasons before
@@ -59,11 +65,14 @@ export default function RecommendationPanel({ recommendation: rec, finished, bus
           ) : (
             <>
               <ol aria-label="Ranked actions" className="nbve-list">
-                {actions.map(({ action, score, reason }, index) => (
+                {actions.map(({ action, score, reason, effort_level }, index) => (
                   <li key={action}>
                     <div className="nbve-row">
                       <span className="nbve-rank">{index + 1}</span>
-                      <strong>{ACTION_LABELS[action]}</strong>
+                      <div>
+                        <strong>{ACTION_LABELS[action]}</strong>
+                        {effort_level && <div className="nbve-hint">Effort · {effort_level}</div>}
+                      </div>
                       <b aria-label={'Action score ' + format(score)}>{format(score)}</b>
                     </div>
                     <div className="nbve-track" aria-hidden="true">
