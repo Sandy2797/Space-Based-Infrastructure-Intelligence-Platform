@@ -4,9 +4,12 @@ if [[ "${VERCEL_GIT_COMMIT_REF:-}" == test/week22-dashboard-rehearsal && "${VERC
   unset CLOUD_DATABASE_URL DB_PASSWORD SECURITY_JWT_SECRET PILOT_MIGRATION_URL NAC_STORAGE_READER
   export DATABASE_URL=sqlite:// SECURITY_ENVIRONMENT=test
   uv venv /tmp/week22
-  uv pip install --python /tmp/week22/bin/python -r api/requirements.txt pytest==9.2.0
-  /tmp/week22/bin/python -m pytest -q test/test_cases.py test/test_permit_api.py
+  uv pip install -q --python /tmp/week22/bin/python -r api/requirements.txt pytest==9.2.0
+  /tmp/week22/bin/python -m pytest -q test/test_cases.py test/test_permit_api.py test/test_permit_service.py --junitxml=/tmp/week22-results.xml
+  /tmp/week22/bin/python -c "import xml.etree.ElementTree as ET; print('Week 22 API tests completed', len(ET.parse('/tmp/week22-results.xml').findall('.//testcase')) )"
   VITE_USE_MOCK=true npm test --prefix frontend -- --maxWorkers=2 src/test/week22.test.tsx src/test/pages.test.tsx src/test/rules.test.ts
+  VITE_USE_MOCK=true VITE_ASSET_REVIEW=false VITE_ASSET_REVIEW_DB=false npm run build --prefix frontend
+  exit 0
 fi
 if [[ "${VERCEL_ENV:-}" == production || "${VERCEL_GIT_COMMIT_REF:-}" == deploy/vercel-pilot-21k ]]; then
   if command -v uv >/dev/null; then

@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { ViewerProvider } from '../viewer';
+import Navigation from '../Navigation';
 import { beforeEach, expect, test, vi } from 'vitest';
 import * as mock from '../api/mock';
 import CaseDetail from '../pages/CaseDetail';
@@ -12,10 +14,10 @@ beforeEach(() => mock.resetMock());
 const at = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>
+      <ViewerProvider><Navigation /><Routes>
         <Route path="/cases" element={<CaseQueue />} />
         <Route path="/cases/:id" element={<CaseDetail />} />
-      </Routes>
+      </Routes></ViewerProvider>
     </MemoryRouter>,
   );
 
@@ -23,7 +25,9 @@ const at = (path: string) =>
 test('Week 22 A stays unranked after recomputation', async () => {
   at('/cases/case-0005');
   expect(await screen.findByText('Confidence')).toBeInTheDocument();
-  const a = await mock.recomputeCase('case-0005');
+  await userEvent.click(await screen.findByRole('button', { name: 'Recompute' }));
+  await screen.findByText('Recommendation recomputed.');
+  const a = await mock.getCase('case-0005');
   expect(a.confidence).toBeNull();
   expect(a.status).toBe('needs_more_information');
   await expect(mock.submitDecision(a.id, { decision: 'dismiss' })).rejects.toMatchObject({ status: 409 });
@@ -31,11 +35,16 @@ test('Week 22 A stays unranked after recomputation', async () => {
 
 test('Week 22 B changes reviewer and records one decision', async () => {
   const id = 'case-0001';
-  await mock.assignReviewer(id, 'rev-2');
-  mock.setMockViewer(mock.MOCK_VIEWERS.find(v => v.id === 'rev-1')!);
-  await expect(mock.getCase(id)).rejects.toMatchObject({ status: 404 });
-  mock.setMockViewer(mock.MOCK_VIEWERS.find(v => v.id === 'rev-2')!);
   at('/cases/' + id);
+  await screen.findByText('Save assignment');
+  const picker = await screen.findByLabelText('Reviewer');
+  await within(picker).findByRole('option', { name: 'Reviewer B' });
+  await userEvent.selectOptions(picker, 'rev-2');
+  await userEvent.click(screen.getByRole('button', { name: 'Save assignment' }));
+  await screen.findByText('Assigned to Reviewer B.');
+  await userEvent.selectOptions(screen.getByLabelText('Viewing as'), 'Reviewer A');
+  await expect(mock.getCase(id)).rejects.toMatchObject({ status: 404 });
+  await userEvent.selectOptions(screen.getByLabelText('Viewing as'), 'Reviewer B');
   await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
   await userEvent.click(screen.getByRole('button', { name: 'Yes, dismiss' }));
   expect((await mock.getCase(id)).status).toBe('dismissed');
