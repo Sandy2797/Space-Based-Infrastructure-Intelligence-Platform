@@ -7,6 +7,7 @@ from shapely.geometry import shape
 from sqlalchemy import case as sql_case, func, select
 from sqlalchemy.orm import Session, aliased
 
+from audit.events import write_case_assignment_changed
 from app.models.area_access import AreaAccessDB
 from app.models.satellite_image import SatelliteImageDB
 
@@ -302,6 +303,9 @@ def decide_case(
     )
     case.status = new_status
     case.updated_at = now
+    # Separate proposed contract. Never submit this to the approved assignment writer.
+    if "decision_audit_writer" in db.info:
+        db.info["decision_audit_writer"](audit)
     db.commit()
     emit_audit_event(audit)
 
@@ -374,6 +378,12 @@ def assign_reviewer(
             previous_reviewer_id=previous,
             new_reviewer_id=body.reviewer_id,
         )
+        if "assignment_audit_store" in db.info:
+            write_case_assignment_changed(
+                db.info["assignment_audit_store"], authenticated_user=user,
+                case_id=case.id, previous_reviewer_id=previous,
+                new_reviewer_id=body.reviewer_id, occurred_at=now,
+            )
         case.assigned_reviewer_id = body.reviewer_id
         case.updated_at = now
         db.commit()
