@@ -24,7 +24,7 @@ from app.main import app
 
 
 @pytest.fixture(autouse=True)
-def isolated_database(tmp_path):
+def isolated_database(tmp_path, monkeypatch):
     """Create a separate database for each test."""
 
     db_path = tmp_path / "test_api.sqlite3"
@@ -44,6 +44,11 @@ def isolated_database(tmp_path):
             yield db
 
     app.dependency_overrides[get_db] = override_get_db
+    # Background reset tasks must use the same isolated database as API tests.
+    monkeypatch.setattr(
+        "security.authentication.password_reset_tasks.SessionLocal",
+        lambda: Session(test_engine),
+    )
 
     yield test_engine
 

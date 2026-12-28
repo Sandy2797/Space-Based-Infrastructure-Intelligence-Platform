@@ -30,7 +30,12 @@ def get_current_user(
     if claims is None:
         raise unauthorized
     user = db.scalar(select(UserDB).where(UserDB.id == claims["sub"]))
-    if user is None or not user.can_authenticate or normalize_role(user.role) is None:
+    if (
+        user is None
+        or not user.can_authenticate
+        or normalize_role(user.role) is None
+        or claims["ver"] != user.token_version
+    ):
         raise unauthorized
     return user
 

@@ -26,6 +26,7 @@ def test_user_defaults_and_normalised_email(isolated_database):
         assert len(user.id) == 36
         assert user.email == "reviewer@example.com"
         assert user.status == "inactive"
+        assert user.token_version == 0
         assert user.can_authenticate is False
         assert user.created_at is not None
 
@@ -37,6 +38,7 @@ def test_user_defaults_and_normalised_email(isolated_database):
         {"role": None},
         {"hashed_password": None},
         {"status": "deleted"},
+        {"token_version": -1},
     ],
 )
 def test_invalid_user_is_rejected(isolated_database, overrides):
