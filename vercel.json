@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "echo 'Isolated test preview'",
+  "buildCommand": "bash cloud/verify-access.sh",
+  "outputDirectory": "checks"
+}

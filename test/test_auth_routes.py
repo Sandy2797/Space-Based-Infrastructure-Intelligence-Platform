@@ -312,3 +312,26 @@ def test_gis_endpoints_require_authentication_and_enforce_area_grants(
     assert client.get(f"/api/v1/images/{image_id}", headers=analyst).status_code == 404
     assert client.get(f"/api/v1/detections/{detection_id}", headers=analyst).status_code == 404
     assert client.get("/api/v1/detections", headers=analyst).json() == []
+
+
+def test_detection_creation_role_matrix(case_id, account, isolated_database):
+    from app.models.detection import DetectionDB
+    from app.models.case import CaseDB
+    _, admin = account("admin")
+    case = client.get(f"{CASES}/{case_id}", headers=admin).json()
+    body = {
+        "before_image_id": case["before_image_id"],
+        "after_image_id": case["after_image_id"],
+        "observed_at": "2026-11-21T08:30:00Z",
+        "geometry": {"type": "Point", "coordinates": [31.06, 30.06]},
+        "origin_category": "human_made", "confidence": 0.8,
+        "quality_level": "good", "change_type": "construction",
+        "model_version": "auth-matrix",
+    }
+    for headers, expected in [({}, 401), (account("analyst")[1], 403),
+                              (account("reviewer")[1], 403), (admin, 201)]:
+        result = client.post("/api/v1/detections", headers=headers, json=body)
+        assert result.status_code == expected
+        with Session(isolated_database) as db:
+            count = 2 if expected == 201 else 1
+            assert db.query(DetectionDB).count() == db.query(CaseDB).count() == count
