@@ -106,6 +106,11 @@ def get_monitoring_area(
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),
 ):
+    try:
+        require_area_access(db, user, area_id)
+    except HTTPException:
+        raise HTTPException(status_code=404, detail="Monitoring area not found") from None
+
     record = db.get(
         MonitoringAreaDB,
         area_id,
@@ -117,5 +122,4 @@ def get_monitoring_area(
             detail="Monitoring area not found",
         )
 
-    require_area_access(db, user, area_id)
     return to_area_response(record)
