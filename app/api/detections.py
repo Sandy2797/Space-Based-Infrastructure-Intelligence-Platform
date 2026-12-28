@@ -13,6 +13,9 @@ from sqlalchemy.orm import Session
 from app.api.cases import _case_for_action, _single_response
 from app.models.case import CaseDB
 from app.models.user import UserDB
+from security.authorization.rbac import Role
+from security.authorization.area_access import area_ids_for_user, require_area_access
+from security.dependencies import get_current_user, require_roles
 from security.authorization.case_access import CaseAction
 from security.dependencies import get_optional_current_user
 from app.db.database import get_db
@@ -86,6 +89,7 @@ def to_detection_response(
 def create_detection(
     detection: DetectionCreate,
     db: Session = Depends(get_db),
+    _admin: UserDB = Depends(require_roles(Role.ADMIN)),
 ):
     # The images must be different.
     if detection.before_image_id == detection.after_image_id:
@@ -285,6 +289,7 @@ def get_detection_recommendation(
 def get_detection(
     detection_id: str,
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
     detection = db.get(DetectionDB, detection_id)
 
@@ -293,6 +298,19 @@ def get_detection(
             status_code=404,
             detail="Detection not found",
         )
+
+    if user.role == Role.REVIEWER:
+        assigned_case = db.scalar(select(CaseDB.id).where(
+            CaseDB.detection_id == detection.id,
+            CaseDB.assigned_reviewer_id == user.id,
+        ))
+        if assigned_case is None:
+            raise HTTPException(status_code=404, detail="Detection not found")
+    else:
+        area_id = db.scalar(select(SatelliteImageDB.monitoring_area_id).where(
+            SatelliteImageDB.id == detection.before_image_id
+        ))
+        require_area_access(db, user, area_id)
 
     return to_detection_response(detection)
 
@@ -317,6 +335,7 @@ def get_detections(
     start_date: date | None = None,
     end_date: date | None = None,
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
     # Validate confidence range.
     if (
@@ -348,8 +367,22 @@ def get_detections(
         )
     )
 
+    # Enforce data scope before applying caller-controlled filters.
+    if user.role == Role.ANALYST:
+        statement = statement.where(
+            SatelliteImageDB.monitoring_area_id.in_(area_ids_for_user(db, user))
+        )
+    elif user.role == Role.REVIEWER:
+        statement = statement.join(CaseDB, CaseDB.detection_id == DetectionDB.id).where(
+            CaseDB.assigned_reviewer_id == user.id
+        )
+    elif user.role != Role.ADMIN:
+        raise HTTPException(status_code=403, detail="Insufficient permissions.")
+
     # Filter by monitoring area.
     if monitoring_area_id is not None:
+        if user.role in (Role.ADMIN, Role.ANALYST):
+            require_area_access(db, user, monitoring_area_id)
         statement = statement.where(
             SatelliteImageDB.monitoring_area_id
             == monitoring_area_id
@@ -413,6 +446,7 @@ def get_detections_near_asset(
     asset_id: int,
     radius_m: float = Query(default=500, gt=0, le=100000),
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
     # Find the infrastructure asset.
     asset = db.get(InfrastructureAssetDB, asset_id)
@@ -422,6 +456,8 @@ def get_detections_near_asset(
             status_code=404,
             detail="Infrastructure asset not found",
         )
+
+    require_area_access(db, user, asset.monitoring_area_id)
 
     # Get detections from the same monitoring area.
     statement = (
