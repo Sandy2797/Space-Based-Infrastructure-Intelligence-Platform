@@ -12,6 +12,8 @@
 - Detection ingestion is administrator-only. Analysts are scoped to granted areas; reviewers are scoped to detections belonging to their assigned cases.
 - Revocation is checked against the database on each request, so it takes effect without waiting for access-token expiry.
 - Unassigned-area lookups return a non-enumerating 404 for analysts.
+- Reusable invitation-token issuance, SHA-256 digest storage, and constant-time verification primitives are added; invitation persistence and redemption endpoints remain gated on migration coordination.
+- Streaming SHA-256 evidence hashing and verification primitives are added for trusted ingestion; digest persistence and object-version binding remain gated on the shared schema/storage design.
 
 ## Role contract
 
