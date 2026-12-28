@@ -49,6 +49,9 @@ class RankedAction(BaseModel):
     action: ActionId
     score: float
     reason: str
+    # Older stored JSON has no effort metadata.
+    effort: float | None = Field(default=None, ge=0, le=1)
+    effort_level: Literal["low", "medium", "high"] | None = None
 
 
 class ReadyRecommendation(BaseModel):
@@ -60,6 +63,7 @@ class ReadyRecommendation(BaseModel):
     ranked_actions: list[RankedAction]
     close_call: bool
     flags: list[str]
+    unrated_asset_in_range: bool | None = None
 
 
 class NeedsInfoRecommendation(BaseModel):

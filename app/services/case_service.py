@@ -19,6 +19,7 @@ from app.models.satellite_image import SatelliteImageDB
 from app.models.permit import PermitCheckDB
 from app.schemas.nbve import NbveInput, PermitStatus, Recommendation
 from app.services.permit_service import append_check
+from app.services.nbve.engine import impact_bound
 from app.services.nbve import evaluate, get_default_config
 
 
@@ -29,10 +30,15 @@ class PermitSearch:
     may_search: Callable[[str, str], bool]
 
 
-def find_priority_asset(
+def find_priority_asset(db: Session, detection: DetectionDB):
+    asset, distance, _ = asset_context(db, detection)
+    return asset, distance
+
+
+def asset_context(
     db: Session,
     detection: DetectionDB,
-) -> tuple[InfrastructureAssetDB | None, float | None]:
+) -> tuple[InfrastructureAssetDB | None, float | None, bool]:
     """Return the highest-impact asset in the monitoring area and its distance.
 
     Distance is measured from the footprint, or from the detection geometry
@@ -40,7 +46,7 @@ def find_priority_asset(
     """
     before_image = db.get(SatelliteImageDB, detection.before_image_id)
     if before_image is None:
-        return None, None
+        return None, None, False
 
     assets = db.scalars(
         select(InfrastructureAssetDB).where(
@@ -49,7 +55,7 @@ def find_priority_asset(
         )
     ).all()
     if not assets:
-        return None, None
+        return None, None, False
 
     footprint = (
         from_storage(detection.footprint)
@@ -70,30 +76,29 @@ def find_priority_asset(
 
     cfg = get_default_config()
     candidates = []
+    unrated = False
 
     for asset in assets:
         projected_asset = transform_shape(
             shape(from_storage(asset.location)), project, interleaved=False
         )
         distance = float(projected.distance(projected_asset))
-        proximity = max(
-            0.0,
-            min(1.0, (cfg.far_m - distance) / (cfg.far_m - cfg.near_m)),
-        )
-        impact = (asset.criticality or 0) / 5 * proximity
+        if distance < cfg.far_m and asset.criticality is None:
+            unrated = True
+        impact = impact_bound(asset.criticality, distance, cfg)
 
         # Highest impact wins; the closer asset breaks a tie.
         candidates.append((impact, -distance, asset.id, asset))
 
     _, negative_distance, _, best = max(candidates, key=lambda c: c[:3])
-    return best, -negative_distance
+    return best, -negative_distance, unrated
 
 
 def recommend(
     detection: DetectionDB,
     asset: InfrastructureAssetDB | None,
     distance_m: float | None,
-    *, permit_status: PermitStatus | None = None,
+    *, permit_status: PermitStatus | None = None, unrated_nearby: bool = False,
 ) -> Recommendation:
     forecast = detection.forecast or {}
 
@@ -109,7 +114,8 @@ def recommend(
             asset_distance_m=distance_m,
             asset_context_status="available" if asset else "no_assets",
             forecast_risk=forecast.get("risk"),
-        )
+        ),
+        unrated_nearby=unrated_nearby,
     )
 
 
@@ -149,9 +155,9 @@ def _case_values(
     db: Session, detection: DetectionDB, check: PermitCheckDB | None = None,
 ) -> dict:
     """The stored fields that come from running the engine."""
-    asset, distance_m = find_priority_asset(db, detection)
+    asset, distance_m, unrated = asset_context(db, detection)
     result = recommend(
-        detection, asset, distance_m, permit_status=check.status if check else None,
+        detection, asset, distance_m, unrated_nearby=unrated, permit_status=check.status if check else None,
     )
     ready = result.status == "ready_for_review"
 
