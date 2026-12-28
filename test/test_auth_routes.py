@@ -215,9 +215,11 @@ def test_suspended_analyst_can_be_revoked(account, monitoring_area, isolated_dat
 def test_gis_endpoints_require_authentication_and_enforce_area_grants(
     case_id, monitoring_area, account,
 ):
-    admin_id, admin = account("admin")
+    _, admin = account("admin")
     analyst_id, analyst = account("analyst")
     _, outsider = account("analyst")
+    reviewer_id, reviewer = account("reviewer")
+    _, unassigned_reviewer = account("reviewer")
     root = "/api/v1/monitoring-areas"
     case = client.get(f"{CASES}/{case_id}", headers=admin)
     assert case.status_code == 200, case.text
@@ -259,6 +261,21 @@ def test_gis_endpoints_require_authentication_and_enforce_area_grants(
     assert client.get(f"/api/v1/detections/{detection_id}", headers=analyst).status_code == 200
     assert len(client.get("/api/v1/detections", headers=analyst).json()) == 1
     assert client.get("/api/v1/infrastructure-assets", headers=analyst).status_code == 200
+
+    # Reviewers see only image and detection evidence attached to their assigned cases.
+    assignment = client.patch(
+        f"{CASES}/{case_id}/assignment",
+        headers=admin,
+        json={"reviewer_id": reviewer_id},
+    )
+    assert assignment.status_code == 200
+    assert client.get(f"/api/v1/images/{image_id}", headers=reviewer).status_code == 200
+    assert len(client.get("/api/v1/images", headers=reviewer).json()) == 2
+    assert client.get(f"/api/v1/detections/{detection_id}", headers=reviewer).status_code == 200
+    assert len(client.get("/api/v1/detections", headers=reviewer).json()) == 1
+    assert client.get(root, headers=reviewer).status_code == 403
+    assert client.get(f"/api/v1/images/{image_id}", headers=unassigned_reviewer).status_code == 404
+    assert client.get(f"/api/v1/detections/{detection_id}", headers=unassigned_reviewer).status_code == 404
 
     assert client.get(f"{root}/{monitoring_area}", headers=outsider).status_code == 404
     assert client.get(f"/api/v1/images/{image_id}", headers=outsider).status_code == 404
