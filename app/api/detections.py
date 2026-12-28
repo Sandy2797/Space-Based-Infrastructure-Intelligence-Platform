@@ -310,7 +310,10 @@ def get_detection(
         area_id = db.scalar(select(SatelliteImageDB.monitoring_area_id).where(
             SatelliteImageDB.id == detection.before_image_id
         ))
-        require_area_access(db, user, area_id)
+        try:
+            require_area_access(db, user, area_id)
+        except HTTPException:
+            raise HTTPException(status_code=404, detail="Detection not found") from None
 
     return to_detection_response(detection)
 
@@ -457,7 +460,10 @@ def get_detections_near_asset(
             detail="Infrastructure asset not found",
         )
 
-    require_area_access(db, user, asset.monitoring_area_id)
+    try:
+        require_area_access(db, user, asset.monitoring_area_id)
+    except HTTPException:
+        raise HTTPException(status_code=404, detail="Infrastructure asset not found") from None
 
     # Get detections from the same monitoring area.
     statement = (
