@@ -13,4 +13,4 @@ if [[ "${VERCEL_ENV:-}" == production || "${VERCEL_GIT_COMMIT_REF:-}" == deploy/
   /tmp/infra-admin/bin/python -m cloud.check_flow
 fi
 unset NAC_STORAGE_READER INITIAL_ADMIN_EMAIL INITIAL_ADMIN_PASSWORD CLOUD_DATABASE_URL SECURITY_JWT_SECRET PILOT_MIGRATION_URL
-VITE_USE_MOCK=false VITE_API_BASE_URL=/api/v1 VITE_ASSET_REVIEW=true VITE_ASSET_REVIEW_DB=true npm run build --prefix frontend
+VITE_PILOT_TARGET="$VERCEL_ENV" VITE_USE_MOCK=false VITE_API_BASE_URL=/api/v1 VITE_ASSET_REVIEW=true VITE_ASSET_REVIEW_DB=true npm run build --prefix frontend

@@ -21,6 +21,10 @@ with SessionLocal.begin() as db:
     assert db.scalar(text("SELECT version_num FROM alembic_version")) == "f031be97a2c4"
     assert db.scalar(text("SELECT count(*) FROM users WHERE role='admin' AND status='active'")) >= 1
     assert db.scalar(text("SELECT NOT has_schema_privilege(current_user,'public','CREATE')"))
+    for seq in ("asset_source_versions_id_seq", "asset_source_decisions_id_seq"):
+        assert db.scalar(text("SELECT has_sequence_privilege(current_user,:seq,'USAGE')"), {"seq":seq})
+    if expected == "pilot_prod_21k":
+        assert not db.scalar(text("SELECT has_table_privilege(current_user,'users','UPDATE')"))
     for site in data["sites"]:
         import json
         assert db.scalar(text("SELECT ST_Covers(geometry,ST_SetSRID(ST_GeomFromGeoJSON(:g),4326)) FROM monitoring_areas WHERE id=9"), {"g": json.dumps(site["geometry"])})

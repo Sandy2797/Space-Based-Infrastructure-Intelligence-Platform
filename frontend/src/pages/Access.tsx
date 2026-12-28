@@ -80,7 +80,8 @@ export default function Access() {
 }
 
 function AccessForm() {
-  const [tab, setTab] = useState('areas');
+  const limited = import.meta.env.VITE_PILOT_TARGET === 'production';
+  const [tab, setTab] = useState(limited ? 'assets' : 'areas');
   const live = !USE_MOCK && import.meta.env.VITE_INVITATIONS === 'true';
   const dev = import.meta.env.DEV;
   const assets = !USE_MOCK && import.meta.env.VITE_ASSET_REVIEW === 'true';
@@ -90,9 +91,9 @@ function AccessForm() {
       <h1>Administration</h1>
       {(dev || live || directoryLive || assets) && (
         <div className="um-tabs" role="group" aria-label="Administration views">
-          <button aria-pressed={tab === 'areas'} onClick={() => setTab('areas')}>
+          {!limited && <button aria-pressed={tab === 'areas'} onClick={() => setTab('areas')}>
             Area access
-          </button>
+          </button>}
           {assets && (
             <button aria-pressed={tab === 'assets'} onClick={() => setTab('assets')}>
               Asset review

@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from shapely.geometry import shape
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.db.spatial import from_storage, to_storage
@@ -36,15 +36,23 @@ class Candidate(BaseModel):
 
 
 def _admin(db, actor_id):
-    actor = db.scalar(select(UserDB).filter_by(id=actor_id).with_for_update(read=True)
-                      .execution_options(populate_existing=True))
+    query = select(UserDB).filter_by(id=actor_id)
+    if db.get_bind().engine.url.username != "pilot_prod_21k":
+        query = query.with_for_update(read=True)
+    actor = db.scalar(query.execution_options(populate_existing=True))
     if not actor or actor.role != "admin" or not actor.can_authenticate:
         raise PermissionError("An active administrator is required")
 
 
 def _area(db, area_id):
-    area = db.scalar(select(MonitoringAreaDB).filter_by(id=area_id)
-                     .with_for_update(key_share=True).execution_options(populate_existing=True))
+    bind = db.get_bind()
+    # Serialize both hosted writers without granting production UPDATE on areas.
+    if bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(21889, :area)"), {"area": area_id})
+    query = select(MonitoringAreaDB).filter_by(id=area_id)
+    if bind.engine.url.username != "pilot_prod_21k":
+        query = query.with_for_update(key_share=True)
+    area = db.scalar(query.execution_options(populate_existing=True))
     if area is None:
         raise ValueError("Unknown area")
     return area

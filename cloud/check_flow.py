@@ -19,6 +19,7 @@ engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_s
 UserDB.__table__.create(engine)
 MonitoringAreaDB.__table__.create(engine)
 Registry.metadata.create_all(engine)
+os.environ["VERCEL_ENV"] = "production"
 pw = secrets.token_urlsafe(36)
 with Session(engine) as db:
     db.add(UserDB(email="review@example.org", role="admin", status="active", hashed_password=hash_password(pw)))
@@ -34,6 +35,7 @@ app.dependency_overrides[get_db] = session
 client = TestClient(app)
 path = "/api/v1/asset-reviews/area-9"
 assert client.get(path).status_code == 401
+assert client.post("/api/v1/detections",json={}).status_code == 403
 r = client.post("/api/v1/auth/login", json={"email":"review@example.org","password":pw})
 assert r.status_code == 200
 client.headers["Authorization"] = "Bearer " + r.json()["access_token"]

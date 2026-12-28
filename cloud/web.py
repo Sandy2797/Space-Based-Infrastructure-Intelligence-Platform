@@ -1,3 +1,4 @@
+import os
 """Serve React and authenticated APIs from the same HTTPS origin."""
 from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Response
@@ -24,6 +25,13 @@ def application(web=Path("web")):
 
     @app.middleware("http")
     async def headers(request, call_next):
+        if (os.getenv("VERCEL_ENV") == "production"
+                and request.method not in {"GET", "HEAD", "OPTIONS"}
+                and (request.method, request.url.path) not in {
+                    ("POST", "/api/v1/auth/login"),
+                    ("POST", "/api/v1/asset-reviews/area-9/decisions"),
+                }):
+            return Response(status_code=403, headers={"Cache-Control": "no-store"})
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
