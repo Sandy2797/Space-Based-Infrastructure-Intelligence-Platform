@@ -41,6 +41,8 @@ class NbveConfig(BaseModel):
     near_m: float = Field(ge=0)
     far_m: float = Field(gt=0)
     no_asset_impact: float = Field(ge=0, le=1)
+    effort_medium: float = Field(gt=0, le=1)
+    effort_high: float = Field(gt=0, le=1)
     effort_penalty: float = Field(ge=0)
     urgency_relief: float = Field(ge=0, le=1)
     effort: dict[str, float]
@@ -56,6 +58,10 @@ class NbveConfig(BaseModel):
         uw = self.urgency_weights
         if abs(uw.area + uw.forecast - 1) > 1e-6:
             raise ValueError("urgency_weights must sum to 1")
+        if self.effort_medium >= self.effort_high:
+            raise ValueError("Effort thresholds must increase")
+        if any(not 0 <= value <= 1 for value in self.effort.values()):
+            raise ValueError("Effort must be between 0 and 1")
         if set(self.effort) != set(ACTIONS):
             raise ValueError("effort must define exactly A1 to A5")
         if set(self.quality_factor) != set(QUALITY_LEVELS):

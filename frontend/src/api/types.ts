@@ -22,12 +22,15 @@ export type CaseStatus =
 export type LonLat = [number, number];
 
 export interface RankedAction {
+  effort?: number | null;
+  effort_level?: 'low' | 'medium' | 'high' | null;
   action: ActionId;
   score: number;
   reason: string;
 }
 
 export interface ReadyRecommendation {
+  unrated_asset_in_range?: boolean | null;
   status: 'ready_for_review';
   engine_version: string;
   priority: { score: number; band: Band };

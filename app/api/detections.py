@@ -24,7 +24,7 @@ from app.models.satellite_image import SatelliteImageDB
 from app.schemas.nbve import Recommendation
 from app.services.case_service import (
     create_case,
-    find_priority_asset,
+    asset_context,
     recommend,
 )
 from app.schemas.detection import (
@@ -273,9 +273,9 @@ def get_detection_recommendation(
             detail="Detection not found",
         )
 
-    asset, distance_m = find_priority_asset(db, detection)
+    asset, distance_m, unrated = asset_context(db, detection)
 
-    return recommend(detection, asset, distance_m)
+    return recommend(detection, asset, distance_m, unrated_nearby=unrated)
 
 
 @router.get(
