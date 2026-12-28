@@ -48,3 +48,10 @@ with httpx.Client(base_url="http://api:8080", timeout=15) as api:
     assert api.post(url + "/decision", json=body).status_code == 409
     assert api.get(url).json()["status"] == "dismissed"
     print("PostGIS synthetic forecast, case, decision and replay checks passed.")
+
+    history = api.get(url + "/history").json()["events"]
+    decision, = [event for event in history if event["type"] == "decision_recorded"]
+    assert decision["actor_id"] == api.get("/api/v1/auth/me").json()["id"]
+    assert decision["details"]["decision"] == "dismiss"
+    assert not any(event["type"] == "permit_check" for event in history)
+    print("Verified one decision, correct actor and filtered case history.")

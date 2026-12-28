@@ -246,7 +246,16 @@ export async function acceptInvitation(token: string, password: string, confirma
   throw new Error('Activation unavailable');
 }
 
-export const listEmployees = () => request<unknown>('/users/directory');
+export async function listEmployees() {
+  const rows: unknown[] = [];
+  for (let offset = 0; offset < 10000; offset += 200) {
+    const page = await request<unknown>('/users/directory?limit=200&offset=' + offset);
+    if (!Array.isArray(page) || page.length > 200) throw new Error('Invalid directory response');
+    rows.push(...page);
+    if (page.length < 200) return rows;
+  }
+  throw new Error('Directory too large to show in full.');
+}
 export async function setEmployeeStatus(id: string, status: 'active' | 'suspended') {
   if (!/^[\w-]+$/.test(id)) throw new Error('Invalid employee ID');
   await request<unknown>('/users/' + id + '/status', {
