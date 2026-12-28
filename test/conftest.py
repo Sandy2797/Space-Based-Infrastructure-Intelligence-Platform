@@ -24,7 +24,7 @@ from app.main import app
 
 
 @pytest.fixture(autouse=True)
-def isolated_database(tmp_path, monkeypatch):
+def isolated_database(tmp_path, monkeypatch, request):
     """Create a separate database for each test."""
 
     db_path = tmp_path / "test_api.sqlite3"
@@ -49,6 +49,34 @@ def isolated_database(tmp_path, monkeypatch):
         "security.authentication.password_reset_tasks.SessionLocal",
         lambda: Session(test_engine),
     )
+
+    # Existing GIS behavior tests run as an authenticated administrator.
+    # Authentication-negative and role-scope tests use explicit credentials.
+    authenticated_modules = {
+        "test_images",
+        "test_image_registration",
+        "test_monitoring_areas",
+        "test_infrastructure_assets",
+        "test_detections",
+    }
+    if request.module.__name__.rsplit(".", 1)[-1] in authenticated_modules:
+        secret = secrets.token_urlsafe(48)
+        monkeypatch.setenv("SECURITY_JWT_SECRET", secret)
+        with Session(test_engine) as db:
+            admin = UserDB(
+                email=f"test-admin-{secrets.token_hex(8)}@example.com",
+                role="admin",
+                status="active",
+                hashed_password="unused",
+            )
+            db.add(admin)
+            db.commit()
+            token = create_access_token(
+                admin.id, secret, token_version=admin.token_version
+            )
+        module_client = getattr(request.module, "client", None)
+        if module_client is not None:
+            module_client.headers["Authorization"] = f"Bearer {token}"
 
     yield test_engine
 
@@ -118,8 +146,21 @@ def case_admin(isolated_database, monkeypatch, request):
 
 
 @pytest.fixture
-def case_id(monitoring_area, isolated_database):
+def case_id(monitoring_area, isolated_database, monkeypatch):
+    secret = secrets.token_urlsafe(48)
+    monkeypatch.setenv("SECURITY_JWT_SECRET", secret)
+    with Session(isolated_database) as db:
+        admin = UserDB(
+            email=f"case-seed-admin-{secrets.token_hex(8)}@example.com",
+            role="admin",
+            status="active",
+            hashed_password="unused",
+        )
+        db.add(admin)
+        db.commit()
+        token = create_access_token(admin.id, secret, token_version=admin.token_version)
     client = TestClient(app)
+    client.headers["Authorization"] = f"Bearer {token}"
     images = []
     for day in ("10", "15"):
         response = client.post(
