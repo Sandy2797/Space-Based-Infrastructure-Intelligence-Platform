@@ -22,3 +22,6 @@
 .nac21 code{overflow-wrap:anywhere}
 @media(max-width:680px){.nacGrid{grid-template-columns:1fr}.nacBar label{width:100%;margin:5px 0}}
 @media(min-width:881px) and (max-width:1150px){.sb-strip nav a{padding-inline:9px;font-size:13px}.sb-strip nav{overflow-x:auto}}
+
+.nac21 .nacBar label{display:inline-flex;flex-direction:row;align-items:center;gap:9px;white-space:nowrap}
+.nac21 .nacBar label input[type=checkbox]{display:inline-block;flex:0 0 17px;margin:0}

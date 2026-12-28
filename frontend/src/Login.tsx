@@ -198,6 +198,7 @@ export default function Login({ notice, onSignedIn }: { notice: string | null; o
               {busy ? 'Signing in…' : 'Sign in'}
               <Icon name="arrow" />
             </button>
+            <a href="/explore" style={{display:'block',textAlign:'center',marginTop:18,color:'#076468',fontWeight:700}}>Explore satellite imagery as a guest →</a>
           </form>
         )}
       </section>

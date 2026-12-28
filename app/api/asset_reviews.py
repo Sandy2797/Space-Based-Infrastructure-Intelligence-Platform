@@ -26,9 +26,15 @@ LABEL["Approve"] = "Approved"
 
 def catalog():
     try:
-        with Path(os.environ["AREA9_REVIEW_FILE"]).open("rb") as source:
-            raw = source.read(10_000_001)
-        if hashlib.sha256(raw).hexdigest() != os.environ["AREA9_REVIEW_SHA256"].lower():
+        if os.getenv("NAC_STORAGE_READER"):
+            from cloud.imagery import read_object
+            expected = "af680974a28b2a8094a620e418232d00eb8df3e88e9e9114a54586349f8e1bc8"
+            raw = read_object(f"area-9/review/{expected}/Area9-Review.json", expected)
+        else:
+            with Path(os.environ["AREA9_REVIEW_FILE"]).open("rb") as source:
+                raw = source.read(10_000_001)
+            expected = os.environ["AREA9_REVIEW_SHA256"].lower()
+        if hashlib.sha256(raw).hexdigest() != expected:
             raise ValueError()
         data = json.loads(raw)
         if (len(raw) > 10_000_000 or data["format"] != "area9-review-v1"

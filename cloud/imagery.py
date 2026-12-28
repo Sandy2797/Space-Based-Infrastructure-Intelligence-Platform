@@ -22,10 +22,14 @@ ORIGINALS = {
 
 
 def read_view(name):
+    digest = VIEWS[name]
+    return read_object(f"area-9/display-v1/{digest}/{name}", digest)
+
+
+def read_object(key, digest):
     from requests_aws4auth import AWS4Auth
     config = json.loads(os.environ["NAC_STORAGE_READER"])
-    digest = VIEWS[name]
-    url = f"{config['endpoint']}/nac-pilot-imagery/area-9/display-v1/{digest}/{name}"
+    url = f"{config['endpoint']}/nac-pilot-imagery/{key}"
     auth = AWS4Auth(config["id"], config["secret"], "us-east-1", "s3")
     with requests.get(url, auth=auth, timeout=(4, 18), allow_redirects=False) as r:
         if r.status_code != 200 or hashlib.sha256(r.content).hexdigest() != digest:
