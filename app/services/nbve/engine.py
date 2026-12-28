@@ -59,16 +59,15 @@ def _reason(
     if action == "A2":
         base = {
             "no_record": (
-                "No permit record was found; a records request "
-                "can show whether the activity is authorized."
+                "The search found no record. Ask the issuing authority "
+                "whether a matching permit record exists."
             ),
             "insufficient_data": (
-                "There was not enough data to compare with permit "
-                "records; requesting the record can settle it."
+                "The available data is incomplete. Request records to check "
+                "whether a matching permit record exists."
             ),
             "mismatch": (
-                "The activity does not match the permit records; "
-                "confirming the record is a low-cost next step."
+                "Check the activity and dates against the permit record."
             ),
         }[status]
 
@@ -107,9 +106,16 @@ def _reason(
     )
 
 
+def impact_bound(criticality: int | None, distance: float, cfg: NbveConfig) -> float:
+    """Lower bound on impact using the minimum valid rating when unknown."""
+    proximity = max(0.0, min(1.0, (cfg.far_m - distance) / (cfg.far_m - cfg.near_m)))
+    return (1 if criticality is None else criticality) / 5 * proximity
+
+
 def evaluate(
     data: NbveInput,
     config: NbveConfig | None = None,
+    *, unrated_nearby: bool = False,
 ) -> Recommendation:
     cfg = config or get_default_config()
 
@@ -173,23 +179,13 @@ def evaluate(
         I = cfg.no_asset_impact
         flags.append("No asset within range")
 
-    elif data.asset_criticality is None:
-        I = cfg.no_asset_impact
-        flags.append("Asset criticality unknown")
-
     else:
-        if data.asset_distance_m <= cfg.near_m:
-            proximity = 1.0
-        else:
-            proximity = (
-                (cfg.far_m - data.asset_distance_m)
-                / (cfg.far_m - cfg.near_m)
-        )
+        unrated_nearby = unrated_nearby or data.asset_criticality is None
+        I = max(cfg.no_asset_impact, impact_bound(data.asset_criticality, data.asset_distance_m, cfg))
 
-        I = max(
-            cfg.no_asset_impact,
-            data.asset_criticality / 5 * proximity,
-    )
+    if unrated_nearby:
+        flags.append("Asset criticality unknown")
+        flags.append("Impact is a lower bound. Verify nearby asset importance before deferring review.")
 
     # Permit applicability and review need
     permit_applicability_unknown = (
@@ -268,6 +264,7 @@ def evaluate(
     if (
         I < 0.5
         and R < 0.7
+        and not unrated_nearby
         and not permit_applicability_unknown
     ):
         fit["A5"] = 1 - P
@@ -293,7 +290,14 @@ def evaluate(
         RankedAction(
             action=action,
             score=round(score, 3),
-            reason=_reason(
+            effort=cfg.effort[action],
+            effort_level=(
+                "high" if cfg.effort[action] >= cfg.effort_high
+                else "medium" if cfg.effort[action] >= cfg.effort_medium
+                else "low"
+            ),
+            reason="Ask an analyst to verify nearby asset importance."
+            if action == "A3" and unrated_nearby else _reason(
                 action,
                 E=E,
                 I=I,
@@ -324,4 +328,5 @@ def evaluate(
         ranked_actions=ranked,
         close_call=close_call,
         flags=flags,
+        unrated_asset_in_range=unrated_nearby,
     )
