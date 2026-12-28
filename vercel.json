@@ -1,7 +1,7 @@
 {
   "framework": null,
   "installCommand": "npm ci --prefix frontend",
-  "buildCommand": "VITE_USE_MOCK=false VITE_API_BASE_URL=/api/v1 VITE_ASSET_REVIEW=true VITE_ASSET_REVIEW_DB=true npm run build --prefix frontend",
+  "buildCommand": "bash cloud/preview-build.sh",
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/backend.py": {
