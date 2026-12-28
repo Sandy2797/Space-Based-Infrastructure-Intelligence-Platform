@@ -11,6 +11,7 @@ class AuditEventType(str, Enum):
     LOGIN_SUCCESS = "auth.login.success"
     LOGIN_FAILURE = "auth.login.failure"
     PASSWORD_CHANGED = "auth.password.changed"
+    ACCOUNT_STATUS_CHANGED = "user.account_status_changed"
     ACCESS_DENIED = "authorization.access_denied"
     ROLE_CHANGED = "user.role_changed"
     UPLOAD_REJECTED = "file.upload_rejected"
@@ -38,6 +39,8 @@ class AuditEvent(BaseModel):
     reason_code: str | None = None
     role_before: str | None = None
     role_after: str | None = None
+    status_before: str | None = None
+    status_after: str | None = None
     file_id: str | None = None
     case_id: str | None = None
     previous_reviewer_id: str | None = None
@@ -52,7 +55,7 @@ class AuditEvent(BaseModel):
 
     @field_validator(
         "actor_id", "target_type", "target_id", "request_id", "reason_code",
-        "role_before", "role_after", "file_id", "case_id",
+        "role_before", "role_after", "status_before", "status_after", "file_id", "case_id",
         "previous_reviewer_id", "new_reviewer_id",
     )
     @classmethod
@@ -68,6 +71,9 @@ class AuditEvent(BaseModel):
     def validate_event_fields(self):
         if self.event_type == AuditEventType.INTEGRITY_MISMATCH and not self.file_id:
             raise ValueError("Integrity mismatch requires a file identifier.")
+        if self.event_type == AuditEventType.ACCOUNT_STATUS_CHANGED:
+            if not self.target_id or not self.status_before or not self.status_after:
+                raise ValueError("Account status change requires target ID and previous/new statuses.")
         if self.event_type == AuditEventType.ROLE_CHANGED:
             if not self.target_id or not self.role_before or not self.role_after:
                 raise ValueError("Role change requires target ID and previous/new roles.")

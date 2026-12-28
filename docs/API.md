@@ -190,15 +190,56 @@ Recompute returns 409 for confirmed, dismissed and closed cases. It keeps the re
 
 Provisional until agreed with the team:
 
-- A `users` table exists, but nothing creates accounts or logs users in yet.
-- **No authentication or role checks.** Decisions are stored without a reviewer identity, and no audit-log entry is written.
+- Employee invitation and self-service activation flows are not implemented yet; account creation remains an administrative/integration task.
+- Persistent audit-log storage is pending the shared audit migration; security events are currently emitted as structured logs.
 - No permit check exists, so `permit.record_ref` and `permit.checked_at` are always null.
 - `nearest_asset` is the highest-impact asset within 1000 m, which is not always the closest one.
 - The engine reads the detection's `quality_level` field, not `evidence_quality.quality_level`.
 
 For detections stored before this change, run `python -m scripts.backfill_cases` once.
 
-## 6. Responses and errors
+
+## 6. Authentication and account management
+
+Base path: `/api/v1/auth`
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/login` | Public | Authenticate an active account |
+| POST | `/password-reset/request` | Public | Request a reset link using a generic response |
+| POST | `/password-reset/confirm` | Reset token | Consume a single-use reset token |
+| POST | `/password/change` | Authenticated | Change the current user's password |
+| GET | `/me` | Authenticated | Return the current user's profile |
+
+Password change request:
+
+```json
+{
+  "current_password": "current password",
+  "new_password": "a new password with at least 16 characters"
+}
+```
+
+A successful password change increments the account's `token_version`, invalidating all previously issued access tokens. The user must sign in again. Incorrect current passwords return 400; reusing the current password returns 422.
+
+Base path: `/api/v1/users`
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/?role=reviewer` | Admin | List active reviewers for case assignment |
+| GET | `/directory` | Admin | List accounts, optionally filtered by `role` and `account_status`; supports `limit` (1–200) and `offset` |
+| PATCH | `/{user_id}/status` | Admin | Activate, deactivate, suspend, or reactivate an account |
+| PATCH | `/{user_id}/role` | Admin | Change an account role |
+
+Status update request:
+
+```json
+{ "status": "suspended" }
+```
+
+Allowed statuses: `active`, `inactive`, `suspended`. Role updates accept `admin`, `analyst`, or `reviewer`. Status and role changes increment `token_version`, immediately invalidating existing sessions. Administrators cannot change their own role or account status. Account directory responses never expose password hashes or access tokens.
+
+## 7. Responses and errors
 
 | Status | Meaning |
 |---|---|
@@ -209,7 +250,7 @@ For detections stored before this change, run `python -m scripts.backfill_cases`
 
 FastAPI/Pydantic request validation errors also return 422.
 
-## 7. Spatial and evidence conventions
+## 8. Spatial and evidence conventions
 
 - Geometry storage CRS: EPSG:4326.
 - GeoJSON positions use longitude, latitude.
@@ -219,7 +260,7 @@ FastAPI/Pydantic request validation errors also return 422.
 - A missing permit record must not be interpreted as proof of illegal activity.
 - Predictions and recommendations are decision support and require authorized human review.
 
-## 8. Current limitations
+## 9. Current limitations
 
 - Update and delete endpoints are not implemented.
 - Image metadata registration is separate from raster upload and production object storage.
