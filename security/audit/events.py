@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 class AuditEventType(str, Enum):
     LOGIN_SUCCESS = "auth.login.success"
     LOGIN_FAILURE = "auth.login.failure"
+    PASSWORD_CHANGED = "auth.password.changed"
     ACCESS_DENIED = "authorization.access_denied"
     ROLE_CHANGED = "user.role_changed"
     UPLOAD_REJECTED = "file.upload_rejected"
