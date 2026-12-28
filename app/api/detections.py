@@ -259,6 +259,15 @@ def get_detection_recommendation(
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Vary"] = "Authorization"
     if user is not None:
+        # Distinguish a missing detection from a detection whose case is unavailable.
+        # Keep the same 404 behavior while returning the correct resource-level detail.
+        detection = db.get(DetectionDB, detection_id)
+        if detection is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Detection not found",
+            )
+
         case_id = db.scalar(select(CaseDB.id).where(CaseDB.detection_id == detection_id))
         if case_id is None:
             raise HTTPException(status_code=404, detail="Case not found")
