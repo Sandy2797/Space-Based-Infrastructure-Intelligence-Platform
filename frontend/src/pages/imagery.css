@@ -1,0 +1,24 @@
+.nac21{color:#122e4b;padding-block:12px 32px}
+.nac21 small{color:#086868;font-weight:800;letter-spacing:.09em}
+.nac21 h1{margin:6px 0;font-size:clamp(25px,3vw,36px)}
+.nac21 p{color:#50647a;font-size:14px;line-height:1.6;margin:8px 0}
+.nac21 .nacBar,.nac21 details{background:white;border:1px solid #d7e3e7;border-radius:14px;padding:14px 16px;margin:18px 0}
+.nacBar{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.nacBar label{margin-inline:auto;display:flex;align-items:center;gap:6px;font-size:14px}
+.nac21 input{accent-color:#007571}
+.nac21 input[type=checkbox]{width:17px;height:17px}
+.nac21 button{border-radius:9px;background:white;color:#153352;border:1px solid #c7d5df;font:inherit;font-size:14px;font-weight:650;cursor:pointer;min-width:38px;padding:10px 13px}
+.nac21 button[aria-pressed=true],.nac21 button:enabled:hover{background:#006e70;color:white;border-color:#006e70}
+.nac21 button:disabled{opacity:.45;cursor:default}
+.nacGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.nacGrid.wipe{display:block;max-width:min(100%,78vh);margin:auto}
+.nacPane{position:relative;overflow:hidden;border-radius:12px;aspect-ratio:2925/2804;background:#102943;user-select:none}
+.nacPane svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+.nacPane b{position:absolute;top:12px;left:12px;background:#09253fef;color:white;border-radius:7px;padding:7px 13px;font-size:14px;pointer-events:none}
+.nacPane .later{right:12px;left:auto}
+.nacPane i{position:absolute;top:0;bottom:0;width:3px;background:white;transform:translateX(-50%);box-shadow:0 0 5px #153352;pointer-events:none}
+.nac21 input[type=range]{display:block;width:min(100%,78vh);margin:10px auto;height:26px;cursor:ew-resize}
+.nac21 summary{cursor:pointer;font-weight:700;color:#086868}
+.nac21 code{overflow-wrap:anywhere}
+@media(max-width:680px){.nacGrid{grid-template-columns:1fr}.nacBar label{width:100%;margin:5px 0}}
+@media(min-width:881px) and (max-width:1150px){.sb-strip nav a{padding-inline:9px;font-size:13px}.sb-strip nav{overflow-x:auto}}

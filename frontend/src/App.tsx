@@ -7,6 +7,7 @@ import Overview from './pages/Overview';
 import MapPage from './pages/MapPage';
 import History from './pages/History';
 import Access from './pages/Access';
+import Imagery from './pages/Imagery';
 import Profile from './pages/Profile';
 import Navigation from './Navigation';
 import { useViewer } from './viewer';
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/profile" element={<Profile key={viewer.id} />} />
           <Route path="/" element={<Overview />} />
           <Route path="/cases" element={<CaseQueue key={search} />} />
+          {viewer.role === 'admin' && <Route path="/imagery" element={<Imagery />} />}
           <Route path="/map" element={<MapPage />} />
           <Route path="/history" element={<History />} />
           {viewer.role === 'admin' && <Route path="/access" element={<Access />} />}

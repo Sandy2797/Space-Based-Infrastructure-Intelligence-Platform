@@ -42,3 +42,5 @@ export { changePassword } from './live';
 export { listInvitations, saveInvitation } from './live';
 export { acceptInvitation } from './live';
 export { listEmployees, setEmployeeStatus } from './live';
+
+export { pilotCatalog, pilotImage } from './live';

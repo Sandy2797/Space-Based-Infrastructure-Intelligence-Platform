@@ -5,6 +5,7 @@ export function pageTitle(path: string) {
     '/': 'Overview',
     '/cases': 'Case queue',
     '/history': 'History and reports',
+    '/imagery': 'Satellite imagery',
     '/map': 'GIS map',
     '/profile': 'My profile',
     '/access': 'Administration',

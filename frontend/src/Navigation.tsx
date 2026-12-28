@@ -9,6 +9,7 @@ const links = [
   ['/', 'Overview', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
   ['/cases', 'Case queue', 'M3 5h7l2 3h9v12H3zM3 11h18'],
   ['/map', 'GIS map', 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16'],
+  ['/imagery', 'Satellite imagery', 'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h1'],
   ['/history', 'History', 'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2'],
   ['/access', 'Administration', 'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-5'],
 ];
@@ -120,7 +121,7 @@ export default function Navigation() {
       <div className="sb-strip" id="sb-links">
         <nav aria-label="Main">
           {links
-            .filter(([url]) => url !== '/access' || viewer.role === 'admin')
+            .filter(([url]) => !['/access', '/imagery'].includes(url) || viewer.role === 'admin')
             .map(([url, label, path]) => (
               <NavLink key={url} to={url} end={url === '/'} onClick={close}>
                 <Icon d={path} />

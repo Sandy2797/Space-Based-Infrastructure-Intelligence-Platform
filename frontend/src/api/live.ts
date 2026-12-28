@@ -79,6 +79,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         : res.statusText;
     throw new ApiError(res.status, detail || fallback);
   }
+  if (res.headers.get('content-type')?.startsWith('image/')) return (await res.blob()) as T;
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
@@ -266,3 +267,6 @@ export function recordAssetReview(body: {
 }) {
   return request<unknown>('/asset-reviews/area-9/decisions', { method: 'POST', body: JSON.stringify(body) });
 }
+
+export const pilotCatalog = () => request<Record<string,string>>('/pilot-imagery');
+export const pilotImage = (file: string) => request<Blob>('/pilot-imagery/' + file);
