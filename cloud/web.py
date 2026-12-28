@@ -47,6 +47,8 @@ def application(web=Path("web")):
         return RedirectResponse(EXPLORER)
 
     if web is None:
+        from cloud.imagery import router
+        app.include_router(router)
         return app
 
     app.mount("/assets", StaticFiles(directory=web / "assets"), name="assets")

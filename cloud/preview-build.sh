@@ -9,6 +9,9 @@ if [[ "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == deploy/ver
     /tmp/infra-admin/bin/python -m pip install -r api/requirements.txt
   fi
   /tmp/infra-admin/bin/python -m cloud.preview_admin
+  if [[ -n "${NAC_STORAGE_READER:-}" ]]; then
+    /tmp/infra-admin/bin/python -m cloud.check_imagery
+  fi
 fi
-unset INITIAL_ADMIN_EMAIL INITIAL_ADMIN_PASSWORD CLOUD_DATABASE_URL SECURITY_JWT_SECRET PILOT_MIGRATION_URL
+unset NAC_STORAGE_READER INITIAL_ADMIN_EMAIL INITIAL_ADMIN_PASSWORD CLOUD_DATABASE_URL SECURITY_JWT_SECRET PILOT_MIGRATION_URL
 VITE_USE_MOCK=false VITE_API_BASE_URL=/api/v1 VITE_ASSET_REVIEW=true VITE_ASSET_REVIEW_DB=true npm run build --prefix frontend
