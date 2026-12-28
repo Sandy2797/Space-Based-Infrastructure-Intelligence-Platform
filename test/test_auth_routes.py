@@ -251,6 +251,32 @@ def test_gis_endpoints_require_authentication_and_enforce_area_grants(
         "height": 10,
         "band_count": 1,
     }).status_code == 403
+    assert client.post(root, headers=analyst, json={
+        "name": "Untrusted area",
+        "crs": "EPSG:4326",
+        "geometry": {
+            "type": "Polygon",
+            "coordinates": [[[31.0, 30.0], [31.1, 30.0], [31.1, 30.1], [31.0, 30.1], [31.0, 30.0]]],
+        },
+    }).status_code == 403
+    assert client.post("/api/v1/infrastructure-assets", headers=analyst, json={
+        "monitoring_area_id": monitoring_area,
+        "asset_name": "Untrusted asset",
+        "asset_type": "building",
+        "criticality": 1,
+        "location": {"type": "Point", "coordinates": [31.05, 30.05]},
+    }).status_code == 403
+    assert client.post("/api/v1/detections", headers=analyst, json={
+        "before_image_id": image_id,
+        "after_image_id": case.json()["after_image_id"],
+        "observed_at": "2026-11-20T08:30:00Z",
+        "geometry": {"type": "Point", "coordinates": [31.05, 30.05]},
+        "origin_category": "human_made",
+        "confidence": 0.9,
+        "quality_level": "good",
+        "change_type": "construction",
+        "model_version": "test-model",
+    }).status_code == 403
 
     grant = f"{root}/{monitoring_area}/access/{analyst_id}"
     assert client.patch(grant, headers=admin, json={"active": True}).status_code == 200
