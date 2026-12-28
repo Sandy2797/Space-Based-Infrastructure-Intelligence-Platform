@@ -1,3 +1,4 @@
+import os
 import secrets
 
 import pytest
@@ -147,7 +148,7 @@ def case_admin(isolated_database, monkeypatch, request):
 
 @pytest.fixture
 def case_id(monitoring_area, isolated_database, monkeypatch):
-    secret = secrets.token_urlsafe(48)
+    secret = os.getenv("SECURITY_JWT_SECRET") or secrets.token_urlsafe(48)
     monkeypatch.setenv("SECURITY_JWT_SECRET", secret)
     with Session(isolated_database) as db:
         admin = UserDB(
