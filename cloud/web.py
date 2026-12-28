@@ -46,6 +46,9 @@ def application(web=Path("web")):
     def explore():
         return RedirectResponse(EXPLORER)
 
+    if web is None:
+        return app
+
     app.mount("/assets", StaticFiles(directory=web / "assets"), name="assets")
 
     @app.get("/{page:path}")
