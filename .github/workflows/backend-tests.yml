@@ -54,7 +54,8 @@ jobs:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/migration_rehearsal
         run: |
           python -m alembic upgrade head
-          python -m alembic check
+          # The PostGIS image also exposes the extension-owned tiger schema.
+          PGOPTIONS="-c search_path=public" python -m alembic check
           python -m alembic current
 
       - name: Run automated tests
