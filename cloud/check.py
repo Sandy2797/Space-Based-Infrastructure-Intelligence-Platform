@@ -7,6 +7,9 @@ with httpx.Client(base_url="http://api:8080", timeout=15) as api:
     assert "text/html" in api.get("/access").headers["content-type"]
     assert api.get("/explore").status_code == 307
     assert api.get("/api/v1/cases").status_code == 401
+    for endpoint in ("images", "monitoring-areas", "infrastructure-assets", "detections"):
+        assert api.post("/api/v1/" + endpoint, json={}).status_code == 401
+    print("Verified signed-out catalog writes require authentication.")
     result = api.post("/api/v1/auth/login", json={
         "email": os.environ["INITIAL_ADMIN_EMAIL"],
         "password": os.environ["INITIAL_ADMIN_PASSWORD"],

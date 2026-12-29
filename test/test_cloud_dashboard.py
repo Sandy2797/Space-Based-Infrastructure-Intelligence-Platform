@@ -24,3 +24,16 @@ def test_require_separate_database(monkeypatch):
         monkeypatch.setenv("CLOUD_DATABASE_URL", url)
         with pytest.raises(RuntimeError):
             configure()
+
+
+@pytest.mark.parametrize("path", [
+    "detections", "images", "monitoring-areas", "infrastructure-assets",
+    "auth/password-reset/request", "auth/password-reset/confirm", "auth/password/change",
+])
+def test_pilot_write_boundary(monkeypatch, tmp_path, path):
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    (tmp_path / "assets").mkdir()
+    with TestClient(application(tmp_path)) as client:
+        response = client.post("/api/v1/" + path, json={})
+        assert response.status_code == 403
+        assert response.headers["cache-control"] == "no-store"
