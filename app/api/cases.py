@@ -7,6 +7,7 @@ from shapely.geometry import shape
 from sqlalchemy import case as sql_case, func, select
 from sqlalchemy.orm import Session, aliased
 
+from audit.events import write_case_assignment_changed
 from app.models.area_access import AreaAccessDB
 from app.models.satellite_image import SatelliteImageDB
 
@@ -137,6 +138,7 @@ def to_case_response(
     return CaseResponse(
         id=case.id,
         detection_id=case.detection_id,
+        forecast=detection.forecast,
         status="needs_more_information" if withheld and case.status not in FINAL else case.status,
         created_at=_as_utc(case.created_at),
         updated_at=_as_utc(case.updated_at),
@@ -279,9 +281,16 @@ def decide_case(
     new_status = NEXT_STATUS[body.decision]
     now = datetime.now(timezone.utc)
 
+    decision_id = str(uuid4())
+    audit = AuditEvent(
+        event_type=AuditEventType.CASE_DECISION_RECORDED,
+        occurred_at=now, outcome=AuditOutcome.SUCCESS,
+        case_id=case.id, actor_id=user.id,
+        target_type="case_decision", target_id=decision_id,
+    )
     db.add(
         CaseDecisionDB(
-            id=str(uuid4()),
+            id=decision_id,
             case_id=case.id,
             reviewer_id=user.id,
             decided_at=now,
@@ -295,7 +304,11 @@ def decide_case(
     )
     case.status = new_status
     case.updated_at = now
+    # Separate proposed contract. Never submit this to the approved assignment writer.
+    if "decision_audit_writer" in db.info:
+        db.info["decision_audit_writer"](audit)
     db.commit()
+    emit_audit_event(audit)
 
     return _single_response(db, case, user)
 
@@ -366,6 +379,12 @@ def assign_reviewer(
             previous_reviewer_id=previous,
             new_reviewer_id=body.reviewer_id,
         )
+        if "assignment_audit_store" in db.info:
+            write_case_assignment_changed(
+                db.info["assignment_audit_store"], authenticated_user=user,
+                case_id=case.id, previous_reviewer_id=previous,
+                new_reviewer_id=body.reviewer_id, occurred_at=now,
+            )
         case.assigned_reviewer_id = body.reviewer_id
         case.updated_at = now
         db.commit()

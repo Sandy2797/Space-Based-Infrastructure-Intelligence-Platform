@@ -23,6 +23,10 @@ DetectionGeometry = PointGeometry | PolygonGeometry | MultiPolygonGeometry
 
 
 class Forecast(BaseModel):
+    model_version: str | None = Field(
+        default=None, min_length=1, max_length=120, pattern=r"\S",
+        exclude_if=lambda value: value is None,
+    )
     risk: float = Field(ge=0, le=1)
     window_days: int = Field(gt=0)
     uncertainty: float = Field(ge=0, le=1)

@@ -1,11 +1,16 @@
 from datetime import timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
+from app.models.case import CaseDB
+from app.models.detection import DetectionDB
 from app.models.monitoring_area import MonitoringAreaDB
+from app.models.user import UserDB
+from security.authorization.rbac import Role
+from security.dependencies import get_current_user, require_roles
 from app.models.satellite_image import SatelliteImageDB
 from app.schemas.satellite_image import (
     SatelliteImageCreate,
@@ -13,10 +18,39 @@ from app.schemas.satellite_image import (
 )
 
 
+from security.authorization.area_access import area_ids_for_user, require_area_access
+
+
 router = APIRouter(
     prefix="/api/v1/images",
     tags=["Satellite Images"],
 )
+
+
+def require_image_access(db: Session, user: UserDB, record: SatelliteImageDB) -> None:
+    if user.role == Role.ADMIN:
+        return
+    if user.role == Role.ANALYST:
+        try:
+            require_area_access(db, user, record.monitoring_area_id)
+        except HTTPException:
+            raise HTTPException(status_code=404, detail="Satellite image not found") from None
+        return
+    if user.role == Role.REVIEWER:
+        assigned_case = db.scalar(
+            select(CaseDB.id)
+            .join(DetectionDB, CaseDB.detection_id == DetectionDB.id)
+            .where(
+                CaseDB.assigned_reviewer_id == user.id,
+                or_(
+                    DetectionDB.before_image_id == record.id,
+                    DetectionDB.after_image_id == record.id,
+                ),
+            )
+        )
+        if assigned_case is not None:
+            return
+    raise HTTPException(status_code=404, detail="Satellite image not found")
 
 
 def to_image_response(
@@ -54,6 +88,7 @@ def to_image_response(
 def register_image(
     image: SatelliteImageCreate,
     db: Session = Depends(get_db),
+    _admin: UserDB = Depends(require_roles(Role.ADMIN)),
 ):
     monitoring_area = db.get(
         MonitoringAreaDB,
@@ -88,12 +123,29 @@ def register_image(
 )
 def get_images(
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
-    records = db.scalars(
-        select(SatelliteImageDB).order_by(
-            SatelliteImageDB.id
+    statement = select(SatelliteImageDB)
+    if user.role == Role.ADMIN:
+        pass
+    elif user.role == Role.ANALYST:
+        statement = statement.where(
+            SatelliteImageDB.monitoring_area_id.in_(area_ids_for_user(db, user))
         )
-    ).all()
+    elif user.role == Role.REVIEWER:
+        statement = (
+            statement
+            .join(DetectionDB, or_(
+                DetectionDB.before_image_id == SatelliteImageDB.id,
+                DetectionDB.after_image_id == SatelliteImageDB.id,
+            ))
+            .join(CaseDB, CaseDB.detection_id == DetectionDB.id)
+            .where(CaseDB.assigned_reviewer_id == user.id)
+            .distinct()
+        )
+    else:
+        raise HTTPException(status_code=403, detail="Insufficient permissions.")
+    records = db.scalars(statement.order_by(SatelliteImageDB.id)).all()
 
     return [
         to_image_response(record)
@@ -108,6 +160,7 @@ def get_images(
 def get_image(
     image_id: int,
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
     record = db.get(
         SatelliteImageDB,
@@ -120,4 +173,5 @@ def get_image(
             detail="Satellite image not found",
         )
 
+    require_image_access(db, user, record)
     return to_image_response(record)

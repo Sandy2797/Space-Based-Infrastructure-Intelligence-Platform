@@ -1,0 +1,120 @@
+body:has(.act-dialog[open]) {
+  overflow: hidden;
+}
+.act-dialog {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: #061531;
+  overscroll-behavior: contain;
+}
+.act-dialog .act-page {
+  justify-content: center;
+  align-items: center;
+  padding: 16px 12px;
+  min-height: 100%;
+  font-size: 14px;
+}
+.act-page .orbit-panel {
+  padding: 22px clamp(17px, 4vw, 38px) 18px;
+  overflow-wrap: anywhere;
+}
+.act-page .orbit-mark {
+  width: 76px;
+  margin-bottom: 0;
+}
+.act-kicker {
+  text-align: center;
+  font-weight: 800;
+  color: #00707a;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 1.7px;
+  margin: 5px 0;
+}
+.act-page h1 {
+  font-size: clamp(22px, 4vw, 27px);
+}
+.act-page dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 14px;
+  background: #f1f6fb;
+  border-radius: 12px;
+  padding: 13px 15px;
+  margin: 16px 0 10px;
+  font-size: 13px;
+}
+.act-page dt {
+  color: #4d647d;
+}
+.act-page dd {
+  margin: 0;
+  font-weight: 750;
+}
+.act-page p {
+  margin: 5px 0;
+  color: #50647c;
+  font-size: 13px;
+}
+.act-page .act-note {
+  margin: 12px 0;
+}
+.act-page .act-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.act-page label {
+  display: block;
+  margin: 12px 0 5px;
+}
+.act-line label {
+  margin: 0;
+}
+.act-page .orbit-field input {
+  height: 48px;
+  padding: 0 64px 0 14px;
+}
+.act-page .orbit-eye,
+.act-page .act-line button {
+  font-size: 13px;
+  font-weight: 800;
+  min-height: 40px;
+  color: #006772;
+}
+.act-page .orbit-eye {
+  width: 56px;
+}
+.act-page .act-ok {
+  color: #006b56;
+}
+.act-page .act-error {
+  color: #ad253a;
+}
+.act-page .orbit-submit {
+  height: 50px;
+  margin-top: 16px;
+}
+.act-page .orbit-submit:disabled {
+  cursor: not-allowed;
+}
+.act-page .orbit-link {
+  margin: 6px auto 0;
+}
+@media (max-width: 380px) {
+  .act-page dl {
+    grid-template-columns: 1fr;
+    gap: 1px;
+  }
+  .act-page dd + dt {
+    margin-top: 5px;
+  }
+}

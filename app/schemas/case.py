@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.detection import Forecast
 from app.schemas.nbve import (
     ActionId,
     ChangeType,
@@ -46,6 +47,7 @@ class AssignedReviewer(BaseModel):
 class CaseResponse(BaseModel):
     id: str
     detection_id: str
+    forecast: Forecast | None = None
     status: CaseStatus
     created_at: datetime
     updated_at: datetime

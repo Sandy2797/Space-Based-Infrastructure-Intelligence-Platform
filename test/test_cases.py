@@ -273,6 +273,61 @@ def test_recompute_is_refused_for_final_and_unknown_cases(monitoring_area):
     assert client.get("/api/v1/cases/nope/history").status_code == 404
 
 
+def test_week22_rehearsal(monitoring_area, isolated_database, caplog):
+    import json
+    import os
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+    from app.models.user import UserDB
+    from app.models.area_access import AreaAccessDB
+    from app.models.case import CaseDecisionDB
+    from security.authentication.token import create_access_token
+
+    caplog.set_level("INFO", logger="security.audit")
+    create_detection(monitoring_area, confidence=None)
+    a = only_case()
+    root = "/api/v1/cases/"
+    after = client.post(root + a["id"] + "/recompute").json()
+    assert after["confidence"] is None and after["status"] == "needs_more_information"
+    assert after["permit"]["status"] == "insufficient_data"
+    assert decide(a["id"], decision="dismiss").status_code == 409
+    detection = create_detection(monitoring_area, forecast={"risk": 0.6, "window_days": 90, "uncertainty": 0.3})
+    page = client.get(root.rstrip("/")).json()
+    assert page["total"] == 2
+    b, = [c for c in page["items"] if c["detection_id"] == detection]
+    url = root + b["id"]
+    ids, headers = [], []
+    with Session(isolated_database) as db:
+        admin = db.scalar(select(UserDB.id).where(UserDB.role == "admin"))
+        for i, role in enumerate(("analyst", "reviewer", "reviewer")):
+            user = UserDB(email=f"staff{i}@example.org", role=role, status="active", hashed_password="unused")
+            db.add(user)
+            db.flush()
+            ids.append(user.id)
+            token = create_access_token(user.id, os.environ["SECURITY_JWT_SECRET"])
+            headers.append({"Authorization": "Bearer " + token})
+        db.add(AreaAccessDB(user_id=ids[0], monitoring_area_id=monitoring_area, granted_by_id=admin))
+        db.commit()
+    body = {"decision": "dismiss", "notes": "Synthetic note excluded from audit"}
+    assert client.get(url, headers=headers[0]).status_code == 200
+    assert client.post(url + "/decision", headers=headers[0], json=body).status_code == 403
+    for i in (1, 2):
+        assert client.patch(url + "/assignment", json={"reviewer_id": ids[i]}).status_code == 200
+        assert client.get(url, headers=headers[i]).status_code == 200
+    assert client.get(url, headers=headers[1]).status_code == 404
+    assert client.post(url + "/decision", headers=headers[1], json=body).status_code == 404
+    assert client.post(url + "/decision", headers=headers[2], json=body).status_code == 200
+    assert client.post(url + "/decision", headers=headers[2], json=body).status_code == 409
+    event, = [e for e in history(b["id"]) if e["type"] == "decision_recorded"]
+    audit, = [json.loads(r.message) for r in caplog.records if r.name == "security.audit" and "case.decision_recorded" in r.message]
+    with Session(isolated_database) as db:
+        row = db.scalars(select(CaseDecisionDB)).one()
+        assert audit["actor_id"] == row.reviewer_id == event["actor_id"] == ids[2]
+        assert audit["target_id"] == row.id and audit["case_id"] == row.case_id == b["id"]
+        assert event["details"]["decision"] == row.decision == "dismiss"
+    assert body["notes"] not in str(audit)
+
+
 @pytest.mark.parametrize("latitude,selected,impact", [(30.058, "Unrated", 0.2), (30.0502, "Rated", 1.0)])
 def test_unrated_context_stored_and_preview(monitoring_area, latitude, selected, impact):
     for name, y, rating in [("Unrated", 30.05, None), ("Rated", latitude, 5)]:
@@ -293,3 +348,14 @@ def test_unrated_context_stored_and_preview(monitoring_area, latitude, selected,
         assert rec["factors"]["I"] == impact
         assert all(a["effort_level"] and a["effort"] is not None for a in rec["ranked_actions"])
         assert not any(a["action"] == "A5" for a in rec["ranked_actions"])
+
+
+@pytest.mark.parametrize("forecast", [
+    None,
+    {"risk": 0.3, "uncertainty": 0.5, "window_days": 45, "model_version": "synthetic-v1"},
+])
+def test_case_forecast_provenance(monitoring_area, forecast):
+    create_detection(monitoring_area, forecast=forecast)
+    case = only_case()
+    assert case["forecast"] == forecast
+    assert client.get("/api/v1/cases/" + case["id"]).json()["forecast"] == forecast

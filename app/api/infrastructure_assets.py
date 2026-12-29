@@ -11,6 +11,10 @@ from app.db.spatial import (
 )
 from app.db.database import get_db
 from app.models.infrastructure_asset import InfrastructureAssetDB
+from app.models.user import UserDB
+from security.authorization.rbac import Role
+from security.authorization.area_access import area_ids_for_user, require_area_access
+from security.dependencies import get_current_user, require_roles
 from app.models.monitoring_area import MonitoringAreaDB
 from app.services.asset_identity import duplicate_exists
 from app.schemas.infrastructure_asset import (
@@ -46,6 +50,7 @@ def to_asset_response(
 def create_infrastructure_asset(
     asset: InfrastructureAssetCreate,
     db: Session = Depends(get_db),
+    _admin: UserDB = Depends(require_roles(Role.ADMIN)),
 ):
     # Serialize creates per area through commit. At PostgreSQL READ COMMITTED
     # the subsequent duplicate query sees the preceding writer's commit.
@@ -130,8 +135,15 @@ def get_infrastructure_assets(
         description="Bounding box: west,south,east,north",
     ),
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
     statement = select(InfrastructureAssetDB)
+    if user.role == Role.ANALYST:
+        statement = statement.where(
+            InfrastructureAssetDB.monitoring_area_id.in_(area_ids_for_user(db, user))
+        )
+    elif user.role != Role.ADMIN:
+        raise HTTPException(status_code=403, detail="Insufficient permissions.")
 
     # Filter by monitoring area.
     if monitoring_area_id is not None:
@@ -245,6 +257,7 @@ def get_infrastructure_assets(
 def get_infrastructure_asset(
     asset_id: int,
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
     record = db.get(
         InfrastructureAssetDB,
@@ -257,4 +270,8 @@ def get_infrastructure_asset(
             detail="Infrastructure asset not found",
         )
 
+    try:
+        require_area_access(db, user, record.monitoring_area_id)
+    except HTTPException:
+        raise HTTPException(status_code=404, detail="Infrastructure asset not found") from None
     return to_asset_response(record)
