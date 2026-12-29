@@ -223,3 +223,14 @@
     gap: 12px;
   }
 }
+
+.ov-evidence dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.ov-evidence dl > div { border-inline-start: 3px solid #067f86; padding-inline-start: 12px; }
+.ov-evidence dt { color: #51647d; font-size: 14px; }
+.ov-evidence dd { font-size: 20px; font-weight: 700; margin: 4px 0 0; }
+.ov-evidence p { margin: 14px 0 0; font-size: 14px; }

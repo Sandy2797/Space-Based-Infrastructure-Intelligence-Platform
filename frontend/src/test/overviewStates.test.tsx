@@ -29,3 +29,28 @@ test('no assignments has no status chart', async () => {
   expect(await screen.findByText('New assignments will appear here.')).toBeInTheDocument();
   expect(screen.queryByText('All cases by status')).toBeNull();
 });
+
+test('coverage keeps zero values and distinguishes omitted forecasts from explicit null', async () => {
+  const base = MOCK_CASES[0];
+  const forecast = { risk: 0, uncertainty: 0, window_days: 30, model_version: 'synthetic' };
+  vi.mocked(listAllCases).mockResolvedValueOnce([
+    { ...base, id: 'zero', confidence: 0, forecast },
+    { ...base, id: 'absent', confidence: null, forecast: null },
+    { ...base, id: 'legacy', confidence: null, forecast: undefined },
+    { ...base, id: 'finished', status: 'dismissed', forecast },
+  ]);
+  render(<MemoryRouter><Overview /></MemoryRouter>);
+  const region = await screen.findByRole('region', { name: 'Evidence for open cases' });
+  expect(region).toHaveTextContent('Confidence reported1 of 3');
+  expect(region).toHaveTextContent('Forecast supplied1 of 2 known');
+  expect(region).toHaveTextContent('Forecast model identified1 of 1');
+  expect(region).toHaveTextContent('unknown for 1 of these cases');
+});
+
+test('a legacy case response cannot establish that forecasts are absent', async () => {
+  vi.mocked(listAllCases).mockResolvedValueOnce([{ ...MOCK_CASES[0], forecast: undefined }]);
+  render(<MemoryRouter><Overview /></MemoryRouter>);
+  const region = await screen.findByRole('region', { name: 'Evidence for open cases' });
+  expect(region).toHaveTextContent('Forecast suppliedUnknown');
+  expect(region).toHaveTextContent('Forecast model identifiedUnknown');
+});

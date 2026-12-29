@@ -96,6 +96,9 @@ export default function Overview() {
     );
 
   const open = cases.filter(isOpen);
+  const confidenceCount = open.filter(c => c.confidence != null).length;
+  const forecasts = open.filter(c => c.forecast != null);
+  const forecastUnknown = open.filter(c => c.forecast === undefined).length;
   const bands = countBy(open, bandOf);
   const permits = countBy(open, (c) => c.permit.status);
   const statuses = countBy(cases, (c) => c.status);
@@ -180,6 +183,21 @@ export default function Overview() {
           </Link>
         ))}
       </div>
+      {open.length > 0 && (
+        <section className="ov-box ov-evidence" aria-label="Evidence for open cases">
+          <h2>Evidence for open cases</h2>
+          <dl>
+            <div><dt>Confidence reported</dt><dd>{confidenceCount} of {open.length}</dd></div>
+            <div><dt>Forecast supplied</dt><dd>{forecastUnknown === open.length
+              ? 'Unknown' : forecasts.length + ' of ' + (open.length - forecastUnknown) + ' known'}</dd></div>
+            <div><dt>Forecast model identified</dt><dd>{forecasts.length
+              ? forecasts.filter(c => c.forecast?.model_version?.trim()).length + ' of ' + forecasts.length
+              : forecastUnknown ? 'Unknown' : 'No forecasts to check'}</dd></div>
+          </dl>
+          {forecastUnknown > 0 && <p>Forecast availability is unknown for {forecastUnknown} of these cases.</p>}
+          {confidenceCount < open.length && <p>Review cases with missing confidence before ranking them.</p>}
+        </section>
+      )}
       {open.length === 0 ? (
         <div className="ov-quiet">
           {statusChart}
@@ -238,7 +256,7 @@ export default function Overview() {
                     {c.change_type ? CHANGE_LABELS[c.change_type] : 'Change'} · {c.id.slice(0, 9).replace(/-$/, '')}
                   </Link>
                   <span>
-                    {c.recommendation.status === 'ready_for_review'
+                    {c.recommendation.status === 'ready_for_review' && c.recommendation.ranked_actions.length > 0
                       ? ACTION_LABELS[c.recommendation.ranked_actions[0].action]
                       : 'Needs more information'}
                   </span>

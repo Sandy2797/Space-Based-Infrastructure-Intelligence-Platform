@@ -94,6 +94,7 @@ export interface HistoryEvent {
 }
 
 export interface Case {
+  forecast?: Detection['forecast'];
   id: string;
   detection_id: string;
   status: CaseStatus;
@@ -119,6 +120,10 @@ export type Geometry =
   | { type: 'MultiPolygon'; coordinates: LonLat[][][] };
 
 export interface Detection {
+  component_id?: number | null;
+  pixel_count?: number | null;
+  change_score?: number | null;
+  threshold?: Record<string, unknown> | null;
   id: string;
   before_image_id: number;
   after_image_id: number;
@@ -133,7 +138,7 @@ export interface Detection {
   model_version: string;
   change_type: ChangeType | null;
   area_m2: number | null;
-  forecast: { risk: number; window_days: number; uncertainty: number } | null;
+  forecast: { risk: number; window_days: number; uncertainty: number; model_version?: string | null } | null;
 }
 
 export interface Page<T> {
