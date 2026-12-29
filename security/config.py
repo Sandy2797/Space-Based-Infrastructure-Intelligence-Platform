@@ -36,6 +36,14 @@ class SecuritySettings(BaseSettings):
     def validate_mail_configuration(self):
         if self.smtp_use_ssl and self.smtp_starttls:
             raise ValueError("SMTP SSL and STARTTLS cannot both be enabled.")
+        if (
+            self.environment == "production"
+            and self.smtp_host
+            and not (self.smtp_use_ssl or self.smtp_starttls)
+        ):
+            raise ValueError(
+                "SMTP must use SSL or STARTTLS when configured in production."
+            )
         if self.smtp_username and not self.smtp_password:
             raise ValueError("SMTP password is required when SMTP username is set.")
         if self.password_reset_url:
