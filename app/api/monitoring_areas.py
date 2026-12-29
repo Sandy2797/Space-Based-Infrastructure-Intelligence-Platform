@@ -10,6 +10,10 @@ from app.db.spatial import (
 )
 from app.db.database import get_db
 from app.models.monitoring_area import MonitoringAreaDB
+from app.models.user import UserDB
+from security.authorization.rbac import Role
+from security.authorization.area_access import area_ids_for_user, require_area_access
+from security.dependencies import get_current_user, require_roles
 from app.schemas.monitoring_area import (
     MonitoringAreaCreate,
     MonitoringAreaResponse,
@@ -42,6 +46,7 @@ def to_area_response(
 def create_monitoring_area(
     area: MonitoringAreaCreate,
     db: Session = Depends(get_db),
+    _admin: UserDB = Depends(require_roles(Role.ADMIN)),
 ):
     try:
         stored_geometry = to_storage(
@@ -75,12 +80,16 @@ def create_monitoring_area(
 )
 def get_monitoring_areas(
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
-    records = db.scalars(
-        select(MonitoringAreaDB).order_by(
-            MonitoringAreaDB.id
-        )
-    ).all()
+    statement = select(MonitoringAreaDB)
+    if user.role == Role.ADMIN:
+        pass
+    elif user.role == Role.ANALYST:
+        statement = statement.where(MonitoringAreaDB.id.in_(area_ids_for_user(db, user)))
+    else:
+        raise HTTPException(status_code=403, detail="Insufficient permissions.")
+    records = db.scalars(statement.order_by(MonitoringAreaDB.id)).all()
 
     return [
         to_area_response(record)
@@ -95,7 +104,13 @@ def get_monitoring_areas(
 def get_monitoring_area(
     area_id: int,
     db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
 ):
+    try:
+        require_area_access(db, user, area_id)
+    except HTTPException:
+        raise HTTPException(status_code=404, detail="Monitoring area not found") from None
+
     record = db.get(
         MonitoringAreaDB,
         area_id,
