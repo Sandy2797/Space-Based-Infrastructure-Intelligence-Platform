@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 
 import rasterio
 from pydantic import AwareDatetime, Field, ValidationError, model_validator
+from shapely.errors import GEOSException
 from shapely.geometry import box, shape
 
 from app.services.provenance_contract import Contract, Count, Digest, Key, Text
@@ -239,7 +240,7 @@ def main():
         result = validate(**vars(args))
     except ValidationError as exc:
         parser.error("Manifest field " + ".".join(map(str, exc.errors()[0]["loc"])) + " invalid")
-    except (OSError, csv.Error, OverflowError):
+    except (OSError, csv.Error, OverflowError, GEOSException, rasterio.errors.RasterioError):
         parser.error("Unreadable or malformed input")
     except ValueError as exc:
         parser.error(str(exc))

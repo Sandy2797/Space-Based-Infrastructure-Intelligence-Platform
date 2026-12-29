@@ -1,12 +1,13 @@
 import csv
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 import rasterio
 from rasterio.transform import Affine
 
-from scripts.validate_phase24 import GRID, SIZE, check_candidates, validate
+from scripts.validate_phase24 import GRID, SIZE, Run, check_candidates, validate
 
 
 def digest(path):
@@ -110,7 +111,7 @@ def test_changed_bytes(batch, i):
 def test_actual_header(batch, shift):
     with rasterio.open(batch[1], "r+") as ds:
         if shift:
-            ds.transform = Affine(*GRID) * Affine.translation(1, 0)
+            ds.transform = Affine(10, 0, 360010, 0, -10, 3336300)
         else:
             ds.descriptions = ("B4", "B3", "B2", "B8")
     edit(batch, sha256=digest(batch[1]))
@@ -150,3 +151,19 @@ def test_duplicate_csv(tmp_path):
         stream.write(table.read_text().splitlines()[1] + "\n")
     with pytest.raises(ValueError, match="CSV"):
         check_candidates(table, geo, 1)
+
+def test_documented_manifest():
+    path = Path(__file__).resolve().parents[1] / "docs/contracts/phase24.example.json"
+    run = Run.model_validate_json(path.read_bytes())
+    assert run.before.kind == "unconfirmed" and run.candidate_count == 14243
+
+
+def test_cli_report(batch, monkeypatch, capsys):
+    from scripts.validate_phase24 import main
+    monkeypatch.setattr("sys.argv", ["validate", *map(str, batch), "--expected", "1"])
+    main()
+    assert json.loads(capsys.readouterr().out)["database_writes"] == 0
+    batch[-1].unlink()
+    with pytest.raises(SystemExit) as stop:
+        main()
+    assert stop.value.code == 2

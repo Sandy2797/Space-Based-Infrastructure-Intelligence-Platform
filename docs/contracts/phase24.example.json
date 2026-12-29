@@ -1,0 +1,72 @@
+{
+  "schema_version": "24A",
+  "area_id": 9,
+  "before": {
+    "object_id": "example-early",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "provider": "Synthetic example",
+    "original_filename": "early.tif",
+    "usage_restrictions": "placeholder",
+    "bands": [
+      "B2",
+      "B3",
+      "B4",
+      "B8"
+    ],
+    "dtype": "uint16",
+    "nodata": null,
+    "crs": "EPSG:32636",
+    "width": 2925,
+    "height": 2804,
+    "transform": [
+      10,
+      0,
+      360000,
+      0,
+      -10,
+      3336300
+    ],
+    "kind": "unconfirmed",
+    "scene_ids": [],
+    "acquired_at": null,
+    "processing": "Replace with method, mask, scaling and code revision"
+  },
+  "after": {
+    "object_id": "example-late",
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "provider": "Synthetic example",
+    "original_filename": "late.tif",
+    "usage_restrictions": "placeholder",
+    "bands": [
+      "B2",
+      "B3",
+      "B4",
+      "B8"
+    ],
+    "dtype": "uint16",
+    "nodata": null,
+    "crs": "EPSG:32636",
+    "width": 2925,
+    "height": 2804,
+    "transform": [
+      10,
+      0,
+      360000,
+      0,
+      -10,
+      3336300
+    ],
+    "kind": "unconfirmed",
+    "scene_ids": [],
+    "acquired_at": null,
+    "processing": "Replace with method, mask, scaling and code revision"
+  },
+  "model_version": "example-only",
+  "processed_at": "2026-12-01T00:00:00Z",
+  "configuration_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+  "threshold": 0,
+  "score_units": "replace-me",
+  "candidate_count": 14243,
+  "csv_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+  "geojson_sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+}
