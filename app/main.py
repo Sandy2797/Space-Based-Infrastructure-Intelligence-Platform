@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.api.asset_reviews import router as asset_reviews_router
 from app.api.area_access import router as area_access_router
 from app.api.auth import router as auth_router
 from app.api.images import router as images_router
@@ -24,6 +25,7 @@ configure_dashboard_cors(app)
 
 app.include_router(auth_router)
 app.include_router(area_access_router)
+app.include_router(asset_reviews_router)
 app.include_router(infrastructure_assets_router)
 app.include_router(detection_router)
 app.include_router(images_router)
