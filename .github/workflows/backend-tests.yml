@@ -52,7 +52,11 @@ jobs:
       - name: Rehearse complete Alembic upgrade on disposable PostgreSQL/PostGIS database
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/migration_rehearsal
-        run: python -m alembic upgrade head
+        run: |
+          python -m alembic upgrade head
+          # The PostGIS image also exposes the extension-owned tiger schema.
+          PGOPTIONS="-c search_path=public" python -m alembic check
+          python -m alembic current
 
       - name: Run automated tests
         run: python -m pytest -q
