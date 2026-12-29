@@ -87,7 +87,9 @@ const forbidden = () => new ApiError(403, 'Insufficient permissions.');
 
 export async function listCases(f: CaseFilters = {}): Promise<Page<Case>> {
   await delay();
-  const items = applyFilters(mockCases.filter(inScope), f);
+  const items = applyFilters(mockCases.filter(inScope), f).map(c => ({
+    ...c, forecast: MOCK_DETECTIONS.find(d => d.id === c.detection_id)?.forecast,
+  }));
   return { items, total: items.length, limit: 200, offset: 0 };
 }
 

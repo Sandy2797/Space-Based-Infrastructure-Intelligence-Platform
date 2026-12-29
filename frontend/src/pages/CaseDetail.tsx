@@ -280,6 +280,16 @@ function CaseContent() {
               <dd>{QUALITY_LABELS[det.quality_level]}</dd>
               <dt>Quality warnings</dt>
               <dd>{det.quality_flags?.length ? det.quality_flags.map(plain).join(', ') : 'None reported'}</dd>
+              <dt>Component ID</dt>
+              <dd>{det.component_id ?? 'Not reported'}</dd>
+              <dt>Component pixels</dt>
+              <dd>{det.pixel_count?.toLocaleString('en-US') ?? 'Not reported'}</dd>
+              <dt>Reported area</dt>
+              <dd>{det.area_m2 == null ? 'Not reported' : det.area_m2.toLocaleString('en-US') + ' m²'}</dd>
+              <dt>Change score</dt>
+              <dd>{det.change_score == null ? 'Not reported' : String(det.change_score) + ' (raw score)'}</dd>
+              <dt>Threshold metadata</dt>
+              <dd>{det.threshold && Object.keys(det.threshold).length ? 'Supplied' : 'Not reported'}</dd>
               <dt>Reported evidence quality</dt>
               <dd>
                 {Object.entries(det.evidence_quality ?? {})

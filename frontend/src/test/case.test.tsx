@@ -56,3 +56,23 @@ test('case reports and CSV omit restricted permit fields even if supplied', asyn
     getCase.mockRestore();
   }
 });
+
+test('zero raw measurements are preserved and threshold internals stay private', async () => {
+  const { items } = await mock.listCases();
+  const sample = await mock.getDetection(items[0].detection_id);
+  const spy = vi.spyOn(api, 'getDetection').mockResolvedValue({
+    ...sample, component_id: 0, pixel_count: 0, area_m2: 0, change_score: 0,
+    threshold: { source: 'internal-fixture' },
+  });
+  try {
+    render(<MemoryRouter initialEntries={['/cases/' + items[0].id]}>
+      <Routes><Route path="/cases/:id" element={<CaseDetail />} /></Routes>
+    </MemoryRouter>);
+    expect(await screen.findByText('0 (raw score)')).toBeInTheDocument();
+    expect(screen.getByText('0 m²')).toBeInTheDocument();
+    expect(screen.getByText('Threshold metadata').nextElementSibling).toHaveTextContent('Supplied');
+    expect(screen.queryByText(/internal-fixture/)).toBeNull();
+  } finally {
+    spy.mockRestore();
+  }
+});

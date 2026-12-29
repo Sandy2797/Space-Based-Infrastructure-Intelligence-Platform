@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 # Review branches exercise synthetic records only. Leave the pilot release checks intact.
-if [[ "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == review/week23g-pilot ]]; then
+if [[ "${VERCEL_ENV:-}" == preview && ( "${VERCEL_GIT_COMMIT_REF:-}" == review/week23g-pilot || "${VERCEL_GIT_COMMIT_REF:-}" == feature/week23im-pilot-candidate ) ]]; then
   if [[ -n "${CLOUD_DATABASE_URL:-}${PILOT_MIGRATION_URL:-}${NAC_STORAGE_READER:-}" ]]; then
     echo "Review branch must be isolated from pilot credentials." >&2
     exit 1
