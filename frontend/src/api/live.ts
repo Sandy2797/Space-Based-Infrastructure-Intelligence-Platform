@@ -246,7 +246,7 @@ export async function acceptInvitation(token: string, password: string, confirma
   throw new Error('Activation unavailable');
 }
 
-export async function listEmployees() {
+export async function listEmployees(): Promise<unknown> {
   const rows: unknown[] = [];
   for (let offset = 0; offset < 10000; offset += 200) {
     const page = await request<unknown>('/users/directory?limit=200&offset=' + offset);
