@@ -296,8 +296,6 @@ function CaseContent() {
                   <dd>The origin is uncertain, so this is not an exemption from needing a permit.</dd>
                 </>
               )}
-              <dt>Permit record</dt>
-              <dd>{c.permit.record_ref ?? 'Reference not shown'}</dd>
               <dt>Last search attempted</dt>
               <dd>{c.permit.checked_at ? fmtDate(c.permit.checked_at) : 'Not recorded'}</dd>
               <dt>Highest-impact asset</dt>
