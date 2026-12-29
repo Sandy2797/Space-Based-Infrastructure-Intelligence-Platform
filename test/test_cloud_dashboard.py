@@ -1,0 +1,26 @@
+import pytest
+from fastapi.testclient import TestClient
+from cloud.start import configure
+from cloud.web import application, EXPLORER
+
+
+def test_cloud_dashboard(tmp_path):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("workspace")
+    with TestClient(application(tmp_path), follow_redirects=False) as client:
+        for route in ["/", "/cases", "/cases/123", "/access", "/map", "/history"]:
+            assert client.get(route).text == "workspace"
+        assert client.get("/explore").headers["location"] == EXPLORER
+        assert client.get("/api/v1/missing").status_code == 404
+        for path in ["cases", "images", "monitoring-areas", "infrastructure-assets",
+                     "asset-reviews/area-9", "detections", "auth/me"]:
+            response = client.get("/api/v1/" + path)
+            assert response.status_code == 401
+            assert response.headers["cache-control"] == "no-store"
+
+
+def test_require_separate_database(monkeypatch):
+    for url in ("sqlite:///example", "postgresql://example/space_infra"):
+        monkeypatch.setenv("CLOUD_DATABASE_URL", url)
+        with pytest.raises(RuntimeError):
+            configure()
