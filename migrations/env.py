@@ -13,6 +13,7 @@ import app.models.case
 import app.models.user
 import app.models.area_access
 import app.models.permit
+from app.models.asset_source import Registry
 import app.models.password_reset
 import app.models.password_reset_rate_limit
 
@@ -24,7 +25,7 @@ if config.config_file_name is not None:
 
 
 # Enable Alembic automatic model detection.
-target_metadata = Base.metadata
+target_metadata = [Base.metadata, Registry.metadata]
 
 # PostGIS-managed objects must not be treated as application objects.
 POSTGIS_SYSTEM_TABLES = {
