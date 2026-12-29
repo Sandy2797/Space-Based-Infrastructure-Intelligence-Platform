@@ -1,5 +1,5 @@
 {
-  "version": "nbve-0.1-draft",
+  "version": "nbve-0.2-preview",
   "quality_factor": { "good": 1.0, "fair": 0.7, "poor": 0.35, "unknown": 0.5 },
   "permit_need": {
     "matched": 0.1,
@@ -17,6 +17,8 @@
   "near_m": 50,
   "far_m": 1000,
   "no_asset_impact": 0.1,
+  "effort_medium": 0.4,
+  "effort_high": 0.7,
   "effort_penalty": 0.3,
   "urgency_relief": 0.5,
   "effort": { "A1": 0.5, "A2": 0.3, "A3": 0.2, "A4": 1.0, "A5": 0.0 },

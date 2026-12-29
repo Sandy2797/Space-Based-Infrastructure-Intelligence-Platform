@@ -271,3 +271,25 @@ def test_recompute_is_refused_for_final_and_unknown_cases(monitoring_area):
     assert len(history(case["id"])) == 2
     assert client.post("/api/v1/cases/nope/recompute").status_code == 404
     assert client.get("/api/v1/cases/nope/history").status_code == 404
+
+
+@pytest.mark.parametrize("latitude,selected,impact", [(30.058, "Unrated", 0.2), (30.0502, "Rated", 1.0)])
+def test_unrated_context_stored_and_preview(monitoring_area, latitude, selected, impact):
+    for name, y, rating in [("Unrated", 30.05, None), ("Rated", latitude, 5)]:
+        response = client.post("/api/v1/infrastructure-assets", json={
+            "monitoring_area_id": monitoring_area, "asset_type": "school",
+            "asset_name": name, "criticality": rating,
+            "location": {"type":"Point", "coordinates":[31.05,y]},
+        })
+        assert response.status_code == 201
+    detection = create_detection(monitoring_area)
+    case = only_case()
+    assert case["nearest_asset"]["name"] == selected
+    if selected == "Unrated":
+        assert case["nearest_asset"]["criticality"] is None
+    preview = client.get(f"/api/v1/detections/{detection}/recommendation").json()
+    for rec in (case["recommendation"], preview):
+        assert rec["unrated_asset_in_range"] is True
+        assert rec["factors"]["I"] == impact
+        assert all(a["effort_level"] and a["effort"] is not None for a in rec["ranked_actions"])
+        assert not any(a["action"] == "A5" for a in rec["ranked_actions"])
