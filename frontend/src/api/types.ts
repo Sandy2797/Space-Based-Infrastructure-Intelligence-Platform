@@ -123,6 +123,10 @@ export type Geometry =
   | { type: 'MultiPolygon'; coordinates: LonLat[][][] };
 
 export interface Detection {
+  component_id?: number | null;
+  pixel_count?: number | null;
+  change_score?: number | null;
+  threshold?: Record<string, unknown> | null;
   id: string;
   before_image_id: number;
   after_image_id: number;
