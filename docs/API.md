@@ -1,11 +1,10 @@
 # Backend API Reference
 
 **API version:** 0.1.0  
-**Base URL:** `http://127.0.0.1:8000`  
+**Base URL** — Use the approved HTTPS origin for the selected deployment.
 **API prefix:** `/api/v1`
 
-Interactive documentation: `/docs`  
-OpenAPI document: `/openapi.json`
+These paths describe the shared backend. The cloud pilot serves the frontend at the root and limits writes. See [cloud rehearsal](CLOUD_REHEARSAL.md) before testing. Backend deployments may expose `/docs` and `/openapi.json`.
 
 ## 1. General endpoints
 
@@ -153,13 +152,13 @@ The radius must be greater than zero and at most 100,000 metres. PostgreSQL uses
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/{detection_id}/recommendation` | Evaluate a stored detection and return its NBVE recommendation. |
+| GET | `/{detection_id}/recommendation` | Retrieve the scoped case recommendation or calculate an anonymous preview. |
 
 Example:
 
 `GET /api/v1/detections/{detection_id}/recommendation`
 
-The detection must exist. The endpoint builds the NBVE input from the stored confidence, origin category, `quality_level`, `change_type`, and area. It also selects the asset in the same monitoring area with the highest impact (criticality weighted by distance, with the closer asset winning a tie) and supplies its criticality and distance. If no assets are registered, the recommendation explicitly flags that condition. The separate `evidence_quality` and `quality_flags` metadata are persisted and returned, but are not automatically converted into `quality_level`; that field remains `unknown` until the evidence-quality criteria are validated. An unknown detection ID returns 404.
+With a valid session the API resolves the linked case, checks scope and returns its case recommendation. A request without an Authorization header takes the separate preview path, which recalculates from detection and asset context without reading stored permit results. A supplied invalid credential returns 401. Do not use the anonymous response to verify a saved decision. See [known issues](KNOWN_ISSUES.md).
 
 ### Stateless NBVE evaluation
 
@@ -171,32 +170,32 @@ This endpoint evaluates the supplied inputs directly; it does not require a stor
 
 ## Verification cases
 
-A case is created automatically with each new detection, and the NBVE result is stored on it. `GET /api/v1/detections/{id}/recommendation` still calculates a fresh result, so it can differ from the stored one if assets change later.
+Only an administrator may create a detection. Each new detection creates a case with a stored recommendation. Case routes require sign-in. Analysts see granted areas and reviewers see assigned cases. Administrators manage assignments.
 
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/v1/detections/{detection_id}` | Retrieve one detection |
-| GET | `/api/v1/cases` | List cases. Filters: `status`, `band`, `origin_category`, `permit_status`, `q`, `assigned_to` (`unassigned` or a reviewer ID), `limit`, `offset` |
+| GET | `/api/v1/cases` | List cases. Filters: `status`, `band`, `origin_category`, `permit_status`, `q`, `assigned_to` (`me`, `unassigned` or a reviewer ID), `limit`, `offset` |
 | GET | `/api/v1/cases/{case_id}` | Retrieve one case |
 | POST | `/api/v1/cases/{case_id}/decision` | Record `choose_action`, `confirm_change` or `dismiss` |
 | POST | `/api/v1/cases/{case_id}/recompute` | Run the engine again on current data and store the result |
 | PATCH | `/api/v1/cases/{case_id}/assignment` | Body `{"reviewer_id": "..."}` assigns or reassigns, `{"reviewer_id": null}` removes. The target must be an active reviewer, otherwise 422 |
 | GET | `/api/v1/users?role=reviewer` | Active reviewers for the assignment dropdown (id and name only) |
-| GET | `/api/v1/cases/{case_id}/history` | Creation, decisions and recomputations, oldest first |
+| GET | `/api/v1/cases/{case_id}/history` | Creation, assignment changes, decisions and recomputations, oldest first |
 
 A decision on a case in a status that does not allow it returns 409.
 
 Recompute returns 409 for confirmed, dismissed and closed cases. It keeps the review status unless the case gains or loses the information needed for a ranking, and the previous recommendation is kept in the history.
 
-Provisional until agreed with the team:
+Integration notes
 
 - Employee invitation and self-service activation flows are not implemented yet; account creation remains an administrative/integration task.
 - Persistent audit-log storage is pending the shared audit migration; security events are currently emitted as structured logs.
-- No permit check exists, so `permit.record_ref` and `permit.checked_at` are always null.
+- The [permit service](permit-service.md) can return a stored check timestamp. Ordinary responses must omit restricted references and permit geometry. Stale results need a new check.
 - `nearest_asset` is the highest-impact asset within 1000 m, which is not always the closest one.
 - The engine reads the detection's `quality_level` field, not `evidence_quality.quality_level`.
 
-For detections stored before this change, run `python -m scripts.backfill_cases` once.
+Handle legacy detections missing a case through a separately reviewed backfill.
 
 
 ## 6. Authentication and account management
@@ -245,7 +244,10 @@ Allowed statuses: `active`, `inactive`, `suspended`. Role updates accept `admin`
 |---|---|
 | 200 | Successful retrieval |
 | 201 | Resource created |
-| 404 | Requested resource or referenced record does not exist |
+| 401 | Missing or invalid credentials on a protected route |
+| 403 | Action denied |
+| 404 | Missing resource or case outside the caller’s scope |
+| 409 | Case state conflicts with the requested action |
 | 422 | Request validation or business-rule validation failed |
 
 FastAPI/Pydantic request validation errors also return 422.
@@ -262,7 +264,7 @@ FastAPI/Pydantic request validation errors also return 422.
 
 ## 9. Current limitations
 
-- Update and delete endpoints are not implemented.
+- Check each resource for supported edits. Case assignment and account status changes have dedicated routes.
 - Image metadata registration is separate from raster upload and production object storage.
 - See `docs/KNOWN_ISSUES.md` for the full list of gaps and open decisions.
-- Only the case list is documented as paginated.
+- Cases and the user directory support limit and offset.
