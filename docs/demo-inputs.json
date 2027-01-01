@@ -1,0 +1,169 @@
+{
+  "area": {
+    "path": "monitoring-areas",
+    "body": {
+      "name": "Synthetic pilot",
+      "crs": "EPSG:4326",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              31,
+              30
+            ],
+            [
+              31.1,
+              30
+            ],
+            [
+              31.1,
+              30.1
+            ],
+            [
+              31,
+              30.1
+            ],
+            [
+              31,
+              30
+            ]
+          ]
+        ]
+      }
+    }
+  },
+  "image_10": {
+    "path": "images",
+    "body": {
+      "monitoring_area_id": "$AREA",
+      "file_reference": "synthetic/10.tif",
+      "provider": "synthetic",
+      "acquired_at": "2026-11-10T10:00:00Z",
+      "crs": "EPSG:4326",
+      "width": 100,
+      "height": 100,
+      "band_count": 3
+    }
+  },
+  "image_15": {
+    "path": "images",
+    "body": {
+      "monitoring_area_id": "$AREA",
+      "file_reference": "synthetic/15.tif",
+      "provider": "synthetic",
+      "acquired_at": "2026-11-15T10:00:00Z",
+      "crs": "EPSG:4326",
+      "width": 100,
+      "height": 100,
+      "band_count": 3
+    }
+  },
+  "asset_1": {
+    "path": "infrastructure-assets",
+    "body": {
+      "monitoring_area_id": "$AREA",
+      "asset_name": "Sample 1",
+      "asset_type": "substation",
+      "criticality": 1,
+      "location": {
+        "type": "Point",
+        "coordinates": [
+          31.05,
+          30.0501
+        ]
+      }
+    }
+  },
+  "asset_5": {
+    "path": "infrastructure-assets",
+    "body": {
+      "monitoring_area_id": "$AREA",
+      "asset_name": "Sample 5",
+      "asset_type": "substation",
+      "criticality": 5,
+      "location": {
+        "type": "Point",
+        "coordinates": [
+          31.05,
+          30.0502
+        ]
+      }
+    }
+  },
+  "A": {
+    "path": "detections",
+    "body": {
+      "before_image_id": "$EARLIER",
+      "after_image_id": "$LATER",
+      "observed_at": "2026-11-20T08:30:00Z",
+      "model_version": "synthetic-v1",
+      "origin_category": "uncertain",
+      "confidence": null,
+      "quality_level": "unknown",
+      "change_type": null,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          31.052,
+          30.053
+        ]
+      },
+      "evidence_quality": {
+        "candidate": "Bare-to-Built"
+      }
+    }
+  },
+  "B": {
+    "path": "detections",
+    "body": {
+      "before_image_id": "$EARLIER",
+      "after_image_id": "$LATER",
+      "observed_at": "2026-11-20T08:30:00Z",
+      "model_version": "synthetic-v1",
+      "origin_category": "human_made",
+      "confidence": 0.9,
+      "quality_level": "good",
+      "change_type": "construction",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          31.05,
+          30.05
+        ]
+      },
+      "footprint": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              31.04999,
+              30.04999
+            ],
+            [
+              31.05001,
+              30.04999
+            ],
+            [
+              31.05001,
+              30.05001
+            ],
+            [
+              31.04999,
+              30.05001
+            ],
+            [
+              31.04999,
+              30.04999
+            ]
+          ]
+        ]
+      },
+      "forecast": {
+        "risk": 0.4,
+        "window_days": 30,
+        "uncertainty": 0.3
+      }
+    }
+  }
+}
